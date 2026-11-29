@@ -184,6 +184,11 @@ main { display: flex; flex-direction: column; gap: 22px; padding: 18px 0 150px; 
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.7) 20%, #000 40%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.7) 20%, #000 40%); }
 .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.1s ease; }
 .hero-art img.show { opacity: 1; }
+/* 3.9.3 · sui telefoni (aurora-app.js, artMode) il mondo si vede nel canvas: le immagini restano solo come sorgente,
+   grandi 1 px e trasparenti. Non display:none né visibility:hidden: Chrome metterebbe in pausa le animazioni dell'SVG */
+.art-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.hero-art.cv .art-cv { display: block; }
+.hero-art.cv img, .hero-art.cv img.show { inset: auto; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; transition: none; pointer-events: none; }
 .wglow { position: absolute; border-radius: 2px; background: var(--win); box-shadow: 0 0 9px 2px var(--win); opacity: 0; transition: opacity .6s ease; pointer-events: none; }
 .wglow.on { opacity: 1; }
 .fx-hero { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
@@ -1066,6 +1071,7 @@ footer.note { text-align: center; color: var(--faint); font-size: .78rem; paddin
       <article class="card hero" id="hero" style="--i:0">
         <div class="hero-art" id="hero-art" aria-hidden="true">
           <img id="art-a" alt="" draggable="false"><img id="art-b" alt="" draggable="false">
+          <canvas class="art-cv" id="art-cv" aria-hidden="true"></canvas>
           <div id="win-layer"></div>
         </div>
         <canvas class="fx-hero" id="fx-hero" aria-hidden="true"></canvas>

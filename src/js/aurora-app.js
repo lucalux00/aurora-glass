@@ -7,12 +7,25 @@
    ========================================================================== */
 (function (g) {
   "use strict";
+  /* 3.9.3 · i moduli di questa versione si prendono subito. Se nella pagina c'è anche una vecchia copia di Aurora
+     (per esempio la risorsa /local/aurora-v3/aurora-v3.js), quando arriva sostituisce window.AMB, FX e AR: la scheda e
+     i pacchetti finivano per disegnare mondi ed effetti con il motore vecchio (sul telefono il mondo sfarfallava). */
+  var AMB = g.AMB, FX = g.FX, AR = g.AR, I18N = g.AuroraI18n, MODS = { AMB: AMB, FX: FX, AR: AR, AuroraI18n: I18N };
+  function ownMods() {
+    var other = false;
+    Object.keys(MODS).forEach(function (k) { if (MODS[k] && g[k] !== MODS[k]) { other = true; g[k] = MODS[k]; } });
+    if (other && !ownMods.warned) {
+      ownMods.warned = true;
+      try { console.warn("Aurora Glass: nella pagina c'è anche una vecchia copia di Aurora (per esempio la risorsa /local/aurora-v3/aurora-v3.js) che sostituiva i moduli di questa versione. Toglila da Impostazioni → Plance → Risorse."); } catch (e) {}
+    }
+  }
   g.AuroraApp = function (ctx) {
+    ownMods();
     var ROOT = ctx.root, HOST = ctx.host, LAYER = ctx.layer || HOST, SCROLL = ctx.scroll || window;
     var LIVE = !!ctx.live, HA = !!ctx.haIcons, EMB = !!ctx.embedded, CFG = ctx.config || {};
     var VERSION = ctx.version || "999.0.0";   /* l'anteprima conta come l'ultima versione */
     /* lingua: "it" o "en" (config language, poi la lingua di Home Assistant); T() traduce le frasi italiane del codice */
-    var T = g.AuroraI18n.make(ctx.lang || CFG.language), LOC = T.loc;
+    var T = I18N.make(ctx.lang || CFG.language), LOC = T.loc;
     var CUR = CFG.currency || "€", CUR_ICON = { "€": "mdi-currency-eur", "$": "mdi-currency-usd", "£": "mdi-currency-gbp", "CHF": "mdi-currency-fra" }[CUR] || "mdi-cash";
     var $ = function (s, r) { return (r || ROOT).querySelector(s); };
     var $$ = function (s, r) { return Array.prototype.slice.call((r || ROOT).querySelectorAll(s)); };
@@ -1052,7 +1065,7 @@
       if (LIVE) { if (which === "sic") camsEnter(); else camsStopAll(); }
       if (which === "en") enEnter();
       if (PK) PK.shown(which);
-      requestAnimationFrame(function () { movePill(); if (which === "home") { fxHero.resize(); } });
+      requestAnimationFrame(function () { movePill(); if (which === "home") { fxHero.resize(); artSize(); } });
     }
     $$(".dock [data-view]").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.view); }); });
     $("#dock-scenes").addEventListener("click", function () { show("home"); later(function () { $("#scenes").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); }, 60); });
@@ -1107,6 +1120,7 @@
         if (tok !== artTok) return;
         back.classList.add("show"); artFront.classList.remove("show");
         var old = artFront; artBack = artFront; artFront = back;
+        if (ART.on) { ART.fade = { from: old, to: back, t0: performance.now() }; artKick(); }
         /* 3.9.1 · finita la dissolvenza (1,1 s) l'immagine vecchia si svuota: i mondi sono SVG animati e quella nascosta
            continuava ad animarsi dietro all'altra (due mondi ridisegnati a ogni fotogramma, pesante sui telefoni) */
         later(function () { if (tok === artTok && old === artBack && !old.classList.contains("show")) old.removeAttribute("src"); }, 1500);
@@ -1114,6 +1128,52 @@
       back.src = AMB.dataURL(S.world, h);
       if (drawerOpen) refreshWorldThumbs();
     }
+    /* 3.9.3 · sui telefoni il mondo si disegna in un canvas, al massimo ~30 volte al secondo.
+       Come immagine, l'SVG animato (decine di animazioni e sfocature) va ridisegnato dal telefono a ogni fotogramma,
+       a pezzi: sui telefoni Android l'immagine del mondo sfarfallava. Il canvas si aggiorna tutto in una volta.
+       Le immagini restano la sorgente (1 px, trasparenti, ma disegnate: così l'animazione dell'SVG non va in pausa). */
+    var ART = { on: false, cv: $("#art-cv"), ctx: null, raf: 0, last: 0, fade: null, seen: true, mq: window.matchMedia ? window.matchMedia("(max-width: 720px)") : null };
+    function artReady(img) { return !!(img && img.getAttribute("src") && img.complete && img.naturalWidth > 0); }
+    function artSize() {
+      if (!ART.on || !ART.cv) return;
+      var r = ART.cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+      var w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+      if (r.width && (ART.cv.width !== w || ART.cv.height !== h)) { ART.cv.width = w; ART.cv.height = h; artDraw(performance.now()); }
+    }
+    function artDraw(ts) {
+      if (!ART.cv) return;
+      var g2 = ART.ctx || (ART.ctx = ART.cv.getContext("2d")), w = ART.cv.width, h = ART.cv.height, f = ART.fade;
+      try {
+        g2.clearRect(0, 0, w, h);
+        if (f) {
+          var t = Math.min(1, (ts - f.t0) / 1100);
+          if (t < 1 && artReady(f.from)) { g2.globalAlpha = 1 - t; g2.drawImage(f.from, 0, 0, w, h); }
+          if (artReady(f.to)) { g2.globalAlpha = t; g2.drawImage(f.to, 0, 0, w, h); }
+          g2.globalAlpha = 1;
+          if (t >= 1) ART.fade = null;
+        } else if (artReady(artFront)) g2.drawImage(artFront, 0, 0, w, h);
+      } catch (e) { g2.globalAlpha = 1; }
+    }
+    function artLoop(ts) {
+      ART.raf = 0;
+      if (!ART.on || !running || !ART.seen || document.hidden) return;
+      if (ts - ART.last >= 32) { ART.last = ts; artDraw(ts); }
+      ART.raf = requestAnimationFrame(artLoop);
+    }
+    function artKick() { if (!ART.raf && ART.on && running && ART.seen && !document.hidden) ART.raf = requestAnimationFrame(artLoop); }
+    function artStop() { if (ART.raf) { cancelAnimationFrame(ART.raf); ART.raf = 0; } }
+    function artMode() {
+      var on = !!(ART.cv && ART.mq && ART.mq.matches);
+      if (on === ART.on) { if (on) artSize(); return; }
+      ART.on = on; $("#hero-art").classList.toggle("cv", on);
+      if (on) { artSize(); artDraw(performance.now()); artKick(); } else artStop();
+    }
+    if (ART.mq) { var artMqFn = function () { artMode(); }; if (ART.mq.addEventListener) ART.mq.addEventListener("change", artMqFn); else if (ART.mq.addListener) ART.mq.addListener(artMqFn); unbinds.push(function () { if (ART.mq.removeEventListener) ART.mq.removeEventListener("change", artMqFn); else if (ART.mq.removeListener) ART.mq.removeListener(artMqFn); }); }
+    if (window.IntersectionObserver && ART.cv) {
+      var artIo = new IntersectionObserver(function (es) { ART.seen = es[es.length - 1].isIntersecting; if (ART.seen) artKick(); else artStop(); });
+      artIo.observe($("#hero-art")); unbinds.push(function () { artIo.disconnect(); });
+    }
+    on(document, "visibilitychange", function () { if (!document.hidden) artKick(); });
     function buildWindows() {
       var layer = $("#win-layer"); layer.innerHTML = "";
       (AMB.W[S.world].windows || []).forEach(function (w) {
@@ -2818,13 +2878,14 @@
       every(function () { if (stOpen === "motion") renderPop(false); }, 5000);
       if (!LIVE) later(motionLoop, 1800);
       applyFx();
-      if (window.ResizeObserver) { var rzT; ro = new ResizeObserver(function () { clearTimeout(rzT); rzT = setTimeout(function () { fxHero.resize(); fxPage.resize(); movePill(); }, 120); }); ro.observe($("#shell")); }
+      artMode(); artKick();
+      if (window.ResizeObserver) { var rzT; ro = new ResizeObserver(function () { clearTimeout(rzT); rzT = setTimeout(function () { fxHero.resize(); fxPage.resize(); movePill(); artMode(); }, 120); }); ro.observe($("#shell")); }
     }
     function stop() {
       running = false;
       timers.forEach(function (t) { clearInterval(t); clearTimeout(t); }); timers = [];
       if (ro) { ro.disconnect(); ro = null; }
-      fxHero.stop(); fxPage.stop();
+      fxHero.stop(); fxPage.stop(); artStop();
     }
     function destroy() { stop(); forecastUnsub(); if (PK) { PK.destroy(); PK = null; } unbinds.forEach(function (u) { u(); }); unbinds = []; }
 
@@ -2837,6 +2898,7 @@
       return new Promise(function (ok) { hassWait.push(ok); });
     }
     function packApi(p) {
+      ownMods();   /* i pacchetti leggono window.AR e window.AMB quando partono: devono trovare quelli di questa versione */
       var key = "aurora-v3-pack-" + p.id;
       return {
         id: p.id, glassVersion: VERSION, live: LIVE, embedded: EMB, lang: T.lang, T: T, reduceMotion: reduce,
