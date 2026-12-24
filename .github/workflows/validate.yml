@@ -29,6 +29,11 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component==0.13.375
+      # pip prende le librerie più nuove; qui tornano alle versioni volute da quella versione di Home Assistant.
+      # Senza, i test si rompono da soli: il 24/12/2026 è bastata l'uscita di habluetooth 10.
+      - run: >-
+          pip install pytest-homeassistant-custom-component==0.13.375
+          -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).with_name("package_constraints.txt"))')"
       - run: python -m pytest -q
   card:
     # scheda: pacchetto allineato ai sorgenti, frasi tradotte, conti delle fasce orarie, banco di prova con i pulsanti premuti a 390 e 1280 px
