@@ -37,6 +37,7 @@
           "lights": "Luci",
           "motion": "Sensori di movimento",
           "openings": "Porte, finestre e serrature",
+          "smoke": "Rilevatori di fumo, gas e monossido",
           "temperature": "Sensore di temperatura",
           "covers": "Tapparelle, tende e persiane",
           "image": "Immagine dei pulsanti"
@@ -44,7 +45,8 @@
         "data_description": {
           "lights": "Ogni luce diventa un pulsante con un'immagine animata. Vanno bene anche gli interruttori.",
           "image": "Il disegno usato per i pulsanti delle luci di questa stanza.",
-          "covers": "Le apri, fermi e chiudi dalla stanza; toccando il nome scegli la posizione. Vanno bene anche i gruppi di tapparelle."
+          "covers": "Le apri, fermi e chiudi dalla stanza; toccando il nome scegli la posizione. Vanno bene anche i gruppi di tapparelle.",
+          "smoke": "Quando uno scatta, la plancia mostra un avviso rosso in ogni pagina. Vanno bene anche quelli fatti con ESP32: con ESPHome serve device_class: smoke (oppure gas, carbon_monoxide)."
         }
       },
       "lights": {
@@ -138,12 +140,14 @@
           "lights": "Luci",
           "motion": "Sensori di movimento",
           "openings": "Porte, finestre e serrature",
+          "smoke": "Rilevatori di fumo, gas e monossido",
           "temperature": "Sensore di temperatura",
           "covers": "Tapparelle, tende e persiane",
           "image": "Immagine dei pulsanti"
         },
         "data_description": {
-          "covers": "Le apri, fermi e chiudi dalla stanza; toccando il nome scegli la posizione. Vanno bene anche i gruppi di tapparelle."
+          "covers": "Le apri, fermi e chiudi dalla stanza; toccando il nome scegli la posizione. Vanno bene anche i gruppi di tapparelle.",
+          "smoke": "Quando uno scatta, la plancia mostra un avviso rosso in ogni pagina. Vanno bene anche quelli fatti con ESP32: con ESPHome serve device_class: smoke (oppure gas, carbon_monoxide)."
         }
       },
       "lights": {

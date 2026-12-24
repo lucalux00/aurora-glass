@@ -17,6 +17,7 @@ from .const import (
     CONF_LANGUAGE,
     CONF_ROOMS,
     CONF_SCENES,
+    CONF_TARIFF,
     CURRENCY_SYMBOLS,
     GARDEN_ZONES,
     IMAGE_HINTS,
@@ -25,6 +26,8 @@ from .const import (
 
 MOTION_CLASSES = ("motion", "occupancy", "presence")
 OPEN_CLASSES = ("door", "window", "garage_door", "opening")
+# rilevatori che fanno scattare l'avviso rosso (3.10.0): fumo, gas e monossido, comprati o fatti con ESP32/ESPHome
+SMOKE_CLASSES = ("smoke", "gas", "carbon_monoxide")
 # per scegliere il sensore della casa intera: parole che lo indicano (peso 3 o 1) e parole che indicano altro (canali, prese, periodi)
 STRONG_HINTS = ("casa", "house", "home", "total", "generale", "main", "grid", "rete", "whole")
 WEAK_HINTS = ("consumo", "contatore", "meter", "consumption")
@@ -207,10 +210,10 @@ def match_room(text: str, rooms: list[dict[str, Any]]) -> int | None:
 
 
 def detect_room(hass: HomeAssistant, area_id: str, lamps: dict[str, str | None] | None = None) -> dict[str, Any]:
-    """Luci, movimento, aperture, tapparelle e temperatura che stanno in un'area."""
+    """Luci, movimento, aperture, rilevatori di fumo, tapparelle e temperatura che stanno in un'area."""
     lamps = lamp_candidates(hass) if lamps is None else lamps
     lights = [e for e, a in lamps.items() if a == area_id]
-    motion, openings, temps, covers = [], [], [], []
+    motion, openings, smoke, temps, covers = [], [], [], [], []
     for entry in area_entities(hass, area_id):
         domain = entry.domain
         dc = _device_class(hass, entry)
@@ -218,13 +221,15 @@ def detect_room(hass: HomeAssistant, area_id: str, lamps: dict[str, str | None] 
             motion.append(entry.entity_id)
         elif (domain == "binary_sensor" and dc in OPEN_CLASSES) or domain == "lock":
             openings.append(entry.entity_id)
+        elif domain == "binary_sensor" and dc in SMOKE_CLASSES:
+            smoke.append(entry.entity_id)
         elif domain == "sensor" and dc == "temperature":
             temps.append(entry.entity_id)
         elif domain == "cover":
             # tapparelle, tende, persiane, tende da sole (3.9.0); anche i gruppi di tapparelle assegnati all'area
             covers.append(entry.entity_id)
-    return {"lights": sorted(lights), "motion": sorted(motion), "openings": sorted(openings), "temperature": sorted(temps)[:1],
-            "covers": sorted(covers)}
+    return {"lights": sorted(lights), "motion": sorted(motion), "openings": sorted(openings), "smoke": sorted(smoke),
+            "temperature": sorted(temps)[:1], "covers": sorted(covers)}
 
 
 def suggested_areas(hass: HomeAssistant) -> list[str]:
@@ -235,7 +240,7 @@ def suggested_areas(hass: HomeAssistant) -> list[str]:
     out = []
     for area in areas:
         room = detect_room(hass, area.id, lamps)
-        if room["lights"] or room["motion"] or room["temperature"] or room["openings"] or room["covers"]:
+        if any(room.values()):
             out.append(area.id)
             continue
         probe = [{"name": area.name, "image": guess_image(area.name)}]
@@ -410,6 +415,9 @@ def build_card_config(conf: dict[str, Any], entry_id: str | None = None) -> dict
     if appliances:
         energy["appliances"] = [{"p": a} for a in appliances]
     if energy:
+        # 3.10.0: tariffa a fasce o prezzo da un'entità; chi ha la tariffa unica non ha questa chiave
+        if devices.get(CONF_TARIFF):
+            energy["tariff"] = devices[CONF_TARIFF]
         entities["energy"] = energy
     cams = devices.get("cameras") or []
     if cams:
@@ -440,8 +448,13 @@ def build_card_config(conf: dict[str, Any], entry_id: str | None = None) -> dict
     zones = []
     for i in range(1, GARDEN_ZONES + 1):
         sw, moist = devices.get(f"garden_z{i}_sw"), devices.get(f"garden_z{i}_moist")
-        if sw or moist:
-            zones.append({"switch": sw, "moisture": moist})
+        # 3.10.0: più sensori di umidità nella stessa zona. Con uno solo la zona resta scritta come prima
+        moists = list(dict.fromkeys(e for e in (moist, *as_list(devices.get(f"garden_z{i}_moist_more"))) if e))
+        if sw or moists:
+            zone = {"switch": sw, "moisture": moists[0] if moists else moist}
+            if len(moists) > 1:
+                zone["moistures"] = moists
+            zones.append(zone)
 
     rooms = []
     for room in conf.get(CONF_ROOMS, []):
@@ -452,6 +465,7 @@ def build_card_config(conf: dict[str, Any], entry_id: str | None = None) -> dict
             "lights": list(room.get("lights") or []),
             "motion": list(room.get("motion") or []),
             "openings": list(room.get("openings") or []),
+            "smoke": list(room.get("smoke") or []),
             "temperature": list(room.get("temperature") or []),
             "covers": list(room.get("covers") or []),
         })

@@ -25,7 +25,7 @@ L'avevi già installata con HACS? Con l'aggiornamento alla 2026.11 passa da sola
 
 **La procedura:**
 - **La tua plancia** — nome nella barra laterale, icona, lingua (automatica, italiano, inglese).
-- **Stanze** — le aree con delle luci sono già selezionate. Per ogni stanza scrivi il nome che vuoi e controlla luci, sensori di movimento, porte/finestre/serrature e temperatura (già compilati). Puoi aggiungere anche stanze senza area.
+- **Stanze** — le aree con delle luci sono già selezionate. Per ogni stanza scrivi il nome che vuoi e controlla luci, sensori di movimento, porte/finestre/serrature, rilevatori di fumo e gas e temperatura (già compilati). Puoi aggiungere anche stanze senza area.
 - **Luci senza stanza** — le luci e i relè (Shelly, Sonoff…) che non sono in nessuna area sono in un'unica schermata, già messi nella stanza giusta in base al nome («Lampadario cucina» → Cucina). Controlli, sistemi, fatto: anche con 10 stanze. Se vuoi, finiscono anche nelle aree di Home Assistant.
 - **La tua casa** — centrale allarme, meteo, climatizzatore, potenza (W) ed energia (kWh) della casa, telecamere, valuta. Se lasci vuoto un campo, quella parte non compare.
 - **Scene rapide** — cosa accendono *Buongiorno*, *Cinema* e *Cena* (luci, oppure una scena o uno script).
@@ -41,14 +41,16 @@ Senza Marketplace né HACS: copia `custom_components/aurora_glass` nella cartell
 - Cielo e colori seguono l'ora del giorno
 - Le tue stanze con i tuoi nomi: quante stanze e luci hai
 - Le luci dimmerabili mostrano la luminosità sul pulsante («Accesa · 60%» e una barretta del livello); un tocco accende o spegne, tenendo premuto si apre la finestra di Home Assistant con luminosità e colore
-- 50 immagini e GIF pronte per i pulsanti, modificabili dalla plancia
+- 52 immagini e GIF pronte per i pulsanti, modificabili dalla plancia
 - Allarme con codice, telecamere con diretta
+- Rilevatori di fumo, gas e monossido in ogni stanza, anche quelli fatti con un ESP32: quando uno scatta compare un avviso rosso in ogni pagina, con il nome del rilevatore. Se un rilevatore non risponde, la plancia lo dice. L'avviso si vede solo sulla plancia: non sostituisce un rilevatore certificato con la sirena, e per ricevere una notifica sul telefono serve un'automazione di Home Assistant
 - Clima per uno o più climatizzatori (una riga per passare dall'uno all'altro); quelli a infrarossi (SwitchBot, Broadlink…) compaiono come "ultimo comando", perché Home Assistant non può sapere se sono davvero accesi
 - Barra in alto da toccare: le luci accese (tocchi una luce e si spegne) e le stanze con movimento, con l'ultima volta che ogni sensore ha visto qualcuno
 - Tapparelle in ogni stanza (tapparelle, veneziane, tende, tende da sole, basculanti, gruppi di tapparelle): apri, ferma e chiudi con stato e posizione («Aperta · 60%»); toccando il nome scegli la posizione esatta. Trovate da sole nell'area della stanza, o scelte da «Stanze e dispositivi»
-- Giardino: fino a 4 zone di irrigazione con il cursore della durata. La valvola si chiude da sola allo scadere, anche a plancia chiusa o dopo un riavvio; se la valvola non risponde, Home Assistant riprova finché non risulta chiusa e mostra una notifica
+- Giardino: fino a 4 zone di irrigazione con il cursore della durata e uno o più sensori di umidità del terreno per zona. La valvola si chiude da sola allo scadere, anche a plancia chiusa o dopo un riavvio; se la valvola non risponde, Home Assistant riprova finché non risulta chiusa e mostra una notifica
 - Robot aspirapolvere e tagliaerba, stazione meteo, server di Home Assistant e gruppo di continuità (NUT), scelti da «Stanze e dispositivi» nella plancia
 - Vista Energia: potenza in tempo reale, kWh di oggi / ieri / mese / anno (calcolati dallo storico del contatore, senza sensori in più, anche se Home Assistant ha azzerato le statistiche del contatore) e costi = kWh × la tua tariffa; elettrodomestici con i loro sensori di potenza
+- Tariffa unica, a due fasce (F1 e F23), a tre fasce (F1, F2 e F3) oppure letta da un sensore con il prezzo del momento. Con le fasce vedi quanto consumi e quanto spendi in ognuna: oggi, questo mese, il mese scorso e quest'anno. Le fasce sono quelle italiane dell'ARERA, festivi compresi
 - Italiano e inglese; in automatico segue la lingua di ogni utente
 - **Privacy:** tutto in locale. L'unica richiesta esterna sono i font Google (Manrope, Sora).
 
@@ -75,20 +77,48 @@ rooms:
     temperature: sensor.soggiorno_temperatura
   - name: Cucina
     lights: [light.cucina]
+    smoke: binary_sensor.fumo_cucina
+garden:
+  zones:
+    - name: Prato
+      switch: switch.irrigazione_prato
+      moisture: [sensor.umidita_prato_nord, sensor.umidita_prato_sud]
 entities:
   alarm: alarm_control_panel.allarme
   weather: weather.forecast_home
   energy:
     power: sensor.potenza_casa
     energyTotal: sensor.energia_totale
+    tariff: { f1: 0.29, f2: 0.27, f3: 0.24 }   # facoltativo: prezzi al kWh per fascia
 ```
 
 Tutte le opzioni sono in [`package/italiano/scheda-esempio.yaml`](package/italiano/scheda-esempio.yaml).
+
+## Sensori fatti con ESP32 (ESPHome)
+Aurora Glass riconosce un sensore dalla sua *classe*. Con ESPHome la scrivi tu, con `device_class`:
+
+```yaml
+binary_sensor:
+  - platform: gpio            # rilevatore con uscita digitale
+    pin: GPIO13               # il piedino che usi tu
+    name: Fumo cucina
+    device_class: smoke
+```
+
+| Cosa misura | `device_class` | Dove compare |
+|---|---|---|
+| Fumo, gas, monossido | `smoke`, `gas`, `carbon_monoxide` | Rilevatori della stanza, con l'avviso rosso |
+| Movimento, presenza (radar) | `motion`, `occupancy`, `presence` | Movimento della stanza |
+| Porte e finestre | `door`, `window`, `garage_door`, `opening` | Porte e finestre della stanza |
+
+Con un sensore analogico (per esempio un MQ-2) usa `platform: analog_threshold`, con `sensor_id` e la soglia che hai misurato tu. Se il sensore non ha una classe lo puoi scegliere lo stesso: **Stanze e dispositivi** → la stanza → aggiungi un rilevatore, un sensore di movimento o una porta, sotto *Sensori senza tipo*.
 
 ## Se qualcosa non va
 - *La voce non compare dopo la procedura* — ricarica la pagina (Ctrl+F5).
 - *Luci grigie* — il dispositivo è offline o l'entità è stata tolta: *Configura → Stanze*.
 - *Costi a zero* — nella vista Energia tocca la barra *Tariffa* e scrivi quanto paghi un kWh.
+- *Tariffa a fasce* — tocca la barra *Tariffa* → *Ho una tariffa a fasce o variabile*. La scelta si salva in Home Assistant e vale per tutti i dispositivi: serve un utente amministratore.
+- *Il mio sensore dice solo F1, F2 o F3* — scegli *Tre fasce* e scrivi i prezzi: la fascia la calcola Aurora Glass. *Da un sensore* serve per i sensori che danno un prezzo (€/kWh, ct/kWh, €/MWh).
 
 ## Rimuovere
 Impostazioni → Dispositivi e servizi → Aurora Glass → Elimina, poi disinstallala dal Marketplace (o da HACS).

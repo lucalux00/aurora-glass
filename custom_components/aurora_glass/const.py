@@ -1,7 +1,7 @@
 """Costanti dell'integrazione Aurora Glass."""
 
 DOMAIN = "aurora_glass"
-VERSION = "3.9.3"
+VERSION = "3.10.0"
 
 # file della scheda e immagini dei pulsanti, serviti da Home Assistant
 URL_BASE = "/aurora_glass"
@@ -52,3 +52,6 @@ EXTRA_ENTITY_KEYS = (
     "server_cpu", "server_ram", "server_temp", "server_disk",
     "ups_battery", "ups_load", "ups_runtime", "ups_status", "ups_voltage",
 ) + tuple(f"garden_z{i}_{k}" for i in range(1, GARDEN_ZONES + 1) for k in ("sw", "moist"))
+CONF_TARIFF = "tariff"   # 3.10.0 · dentro CONF_DEVICES: tariffa a fasce o prezzo da un'entità; assente = tariffa unica
+# 3.10.0 · altri sensori di umidità della stessa zona (il primo resta in garden_z<i>_moist): elenchi, salvati solo se non sono vuoti
+GARDEN_MORE_KEYS = tuple(f"garden_z{i}_moist_more" for i in range(1, GARDEN_ZONES + 1))

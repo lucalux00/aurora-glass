@@ -9,13 +9,22 @@
    ========================================================================== */
 (function (g) {
   "use strict";
-  var MOTION = ["motion", "occupancy", "presence"], OPEN = ["door", "window", "garage_door", "opening"];
+  var MOTION = ["motion", "occupancy", "presence"], OPEN = ["door", "window", "garage_door", "opening"], SMOKE = ["smoke", "gas", "carbon_monoxide"];
+  /* gli elenchi di ogni stanza: lettura, stanza nuova e salvataggio passano tutti da qui, così una chiave nuova non si perde
+     per strada (nella 3.8.1 era successo). Le stesse chiavi stanno in editor.py (ROOM_SCHEMA) e helpers.py (build_card_config) */
+  var ROOM_LISTS = ["lights", "motion", "openings", "smoke", "temperature", "covers"];
   function dc(s) { return s && s.attributes ? s.attributes.device_class : ""; }
+  /* 3.10.0 · i sensori fatti con ESP32 spesso non dicono a Home Assistant che cosa sono (manca device_class): si possono
+     scegliere lo stesso, in fondo all'elenco e sotto un titoletto che lo spiega */
+  function untyped(id, s) { return /^binary_sensor\./.test(id) && !dc(s); }
+  function isBin(id, s, classes) { return /^binary_sensor\./.test(id) && (!dc(s) || classes.indexOf(dc(s)) > -1); }
+  function typedFirst(id, s) { return untyped(id, s) ? 0 : 1; }
   /* cosa si può scegliere in ogni campo */
   var KINDS = {
     lights: { ic: "mdi-lightbulb-outline", ok: function (id) { return /^(light|switch)\./.test(id); } },
-    motion: { ic: "mdi-motion-sensor", ok: function (id, s) { return /^binary_sensor\./.test(id) && MOTION.indexOf(dc(s)) > -1; } },
-    openings: { ic: "mdi-door", ok: function (id, s) { return /^lock\./.test(id) || (/^binary_sensor\./.test(id) && OPEN.indexOf(dc(s)) > -1); } },
+    motion: { ic: "mdi-motion-sensor", ok: function (id, s) { return isBin(id, s, MOTION); }, rank: typedFirst, loose: true },
+    openings: { ic: "mdi-door", ok: function (id, s) { return /^lock\./.test(id) || isBin(id, s, OPEN); }, rank: typedFirst, loose: true },
+    smoke: { ic: "mdi-smoke-detector-variant", ok: function (id, s) { return isBin(id, s, SMOKE); }, rank: typedFirst, loose: true },
     temperature: { ic: "mdi-thermometer", ok: function (id, s) { return /^sensor\./.test(id) && dc(s) === "temperature"; } },
     covers: { ic: "mdi-window-shutter", ok: function (id) { return /^cover\./.test(id); } },
     climate: { ic: "mdi-air-conditioner", ok: function (id) { return /^climate\./.test(id); } },
@@ -31,7 +40,9 @@
     ai_text: { ic: "mdi-creation", ok: function (id) { return /^(sensor|input_text|text)\./.test(id); },
       /* in cima input_text, text e i sensori che contengono una frase (non un numero) */
       rank: function (id, s) { if (/^(input_text|text)\./.test(id)) return 2; var v = s ? String(s.state) : ""; return isNaN(parseFloat(v)) && v.length > 20 ? 2 : 0; } },
-    moisture: { ic: "mdi-water-percent", ok: function (id, s) { return /^sensor\./.test(id); } },
+    moisture: { ic: "mdi-water-percent", ok: function (id) { return /^sensor\./.test(id); },
+      /* in cima i sensori di umidità del terreno, poi gli altri in % */
+      rank: function (id, s) { return dc(s) === "moisture" ? 2 : s && s.attributes.unit_of_measurement === "%" && !dc(s) ? 1 : 0; } },
     sensor_any: { ic: "mdi-gauge", ok: function (id) { return /^(sensor|binary_sensor)\./.test(id); } },
     scene: { ic: "mdi-palette", ok: function (id) { return /^(light|switch|scene|script)\./.test(id); } }
   };
@@ -47,7 +58,7 @@
       ["security", T("Sicurezza"), "mdi-shield-home"], ["weather", T("Meteo"), "mdi-weather-partly-cloudy"], ["robot", T("Robot"), "mdi-robot-vacuum"], ["garden", T("Giardino"), "mdi-sprinkler-variant"],
       ["infra", T("Server & UPS"), "mdi-server-network"], ["scenes", T("Scene"), "mdi-palette"]];
     var ROOM_FIELDS = [["lights", T("Luci"), T("anche i relè e le prese che accendono una lampada")], ["motion", T("Sensori di movimento"), ""],
-      ["openings", T("Porte e finestre"), T("anche le serrature")], ["covers", T("Tapparelle e tende"), T("anche persiane, tende da sole e gruppi di tapparelle")],
+      ["openings", T("Porte e finestre"), T("anche le serrature")], ["smoke", T("Fumo e gas"), T("rilevatori di fumo, gas e monossido: se uno scatta, la plancia avvisa in ogni pagina")], ["covers", T("Tapparelle e tende"), T("anche persiane, tende da sole e gruppi di tapparelle")],
       ["temperature", T("Temperatura"), ""]];
 
     /* ------------------------------------------------------------------ dati di Home Assistant */
@@ -73,22 +84,31 @@
     }
     function looksAppliance(id) { var t = id + " " + name(id); return /^switch\./.test(id) && APPLIANCE.test(t) && !LAMP.test(t); }
 
-    /* ------------------------------------------------------------------ percorsi dei campi: r3.lights, d.climate, s.morning */
+    /* ------------------------------------------------------------------ percorsi dei campi: r3.lights, d.climate, s.morning
+       3.10.0 · g2.moist: tutti i sensori di umidità della zona 2 del giardino. Il primo sta in garden_z2_moist, com'è sempre
+       stato, gli altri nell'elenco garden_z2_moist_more */
     function getF(f) {
+      var z = /^g(\d)\.moist$/.exec(f);
+      if (z) return list(D.devices["garden_z" + z[1] + "_moist"]).concat(list(D.devices["garden_z" + z[1] + "_moist_more"]));
       var p = f.split("."), o = p[0] === "d" ? D.devices : p[0] === "s" ? D.scenes : D.rooms[+p[0].slice(1)];
       return o ? o[p[1]] : null;
     }
     function setF(f, v) {
+      var z = /^g(\d)\.moist$/.exec(f);
+      if (z) { v = list(v); D.devices["garden_z" + z[1] + "_moist"] = v[0] || null; D.devices["garden_z" + z[1] + "_moist_more"] = v.slice(1); return; }
       var p = f.split("."), o = p[0] === "d" ? D.devices : p[0] === "s" ? D.scenes : D.rooms[+p[0].slice(1)];
       if (o) o[p[1]] = v;
     }
     function list(x) { return Array.isArray(x) ? x.filter(Boolean) : (x ? [x] : []); }
+    function newRoom(area, nm, image, from) {
+      var o = { area_id: area, name: nm, image: image };
+      ROOM_LISTS.forEach(function (k) { o[k] = list(from && from[k]); });
+      return o;
+    }
     function normalize(r) {
       var d = r.devices || {}, s = r.scenes || {};
       return {
-        rooms: (r.rooms || []).map(function (x) {
-          return { area_id: x.area_id || null, name: x.name || "", image: x.image || "salotto", lights: list(x.lights), motion: list(x.motion), openings: list(x.openings), temperature: list(x.temperature), covers: list(x.covers) };
-        }),
+        rooms: (r.rooms || []).map(function (x) { return newRoom(x.area_id || null, x.name || "", x.image || "salotto", x); }),
         devices: {
           alarm: d.alarm || null, weather: d.weather || null, climate: list(d.climate), power: d.power || null, energy: d.energy || null,
           appliances: list(d.appliances), cameras: list(d.cameras), currency: d.currency || null, alarms: list(d.alarms),
@@ -97,6 +117,8 @@
           garden_z2_sw: d.garden_z2_sw || null, garden_z2_moist: d.garden_z2_moist || null,
           garden_z3_sw: d.garden_z3_sw || null, garden_z3_moist: d.garden_z3_moist || null,
           garden_z4_sw: d.garden_z4_sw || null, garden_z4_moist: d.garden_z4_moist || null,
+          garden_z1_moist_more: list(d.garden_z1_moist_more), garden_z2_moist_more: list(d.garden_z2_moist_more),
+          garden_z3_moist_more: list(d.garden_z3_moist_more), garden_z4_moist_more: list(d.garden_z4_moist_more),
           weather_ai: d.weather_ai || null,
           ws_wind: d.ws_wind || null, ws_rain: d.ws_rain || null, ws_uv: d.ws_uv || null, ws_press: d.ws_press || null,
           ws_lightning_dist: d.ws_lightning_dist || null, ws_lightning_count: d.ws_lightning_count || null,
@@ -151,6 +173,7 @@
       p.push(T(r.lights.length === 1 ? "{n} luce" : "{n} luci", { n: r.lights.length }));
       if (r.motion.length) p.push(T(r.motion.length === 1 ? "{n} sensore di movimento" : "{n} sensori di movimento", { n: r.motion.length }));
       if (r.openings.length) p.push(T(r.openings.length === 1 ? "{n} porta o finestra" : "{n} porte e finestre", { n: r.openings.length }));
+      if (r.smoke.length) p.push(T(r.smoke.length === 1 ? "{n} rilevatore di fumo o gas" : "{n} rilevatori di fumo o gas", { n: r.smoke.length }));
       if (r.covers.length) p.push(T(r.covers.length === 1 ? "{n} tapparella" : "{n} tapparelle", { n: r.covers.length }));
       if (r.temperature.length) p.push(T("temperatura"));
       return p.join(" · ");
@@ -196,12 +219,14 @@
     function renderEnergy() {
       return one("d.power", "power", T("Potenza di tutta la casa"), T("in W, attiva la vista Energia")) +
         one("d.energy", "energy", T("Contatore di tutta la casa"), T("in kWh, per oggi, mese, anno e storico")) +
-        multi("d.appliances", "power", T("Elettrodomestici"), T("il sensore di potenza di ognuno: presa smart o relè"));
+        multi("d.appliances", "power", T("Elettrodomestici"), T("il sensore di potenza di ognuno: presa smart o relè")) +
+        '<p class="note-sm">' + esc(T("La tariffa (unica, a fasce F1, F2 e F3 o da un sensore) si imposta nella pagina Energia, toccando il prezzo.")) + "</p>";
     }
     function renderSecurity() {
       return one("d.alarm", "alarm", T("Centrale allarme"), T("i tasti seguono le modalità che la centrale sa fare: In casa, Notte, Fuori casa")) +
         multi("d.alarms", "alarm", T("Modalità telecamere e altre centrali"), T("es. Arlo, Blink: Fuori casa, In casa, Standby")) +
         multi("d.cameras", "cameras", T("Telecamere"), "") +
+        '<p class="note-sm">' + esc(T("I rilevatori di fumo, gas e monossido si scelgono nella scheda Stanze, dentro la loro stanza.")) + "</p>" +
         '<p class="note-sm">' + esc(T("Faretto, sirena e batteria di ogni telecamera vengono trovati da soli tra le entità dello stesso dispositivo. Il tasto Foto salva l'immagine in Media › aurora_glass.")) + "</p>";
     }
     function renderWeather() {
@@ -233,11 +258,11 @@
         multi("d.vacuums", "vacuum", T("Robot di casa"), T("es. vacuum.roborock_saros_10r")) + mHtml;
     }
     function renderGarden() {
-      var h = '<p class="note-sm">' + esc(T("Ogni zona è un'elettrovalvola (interruttore o valvola di Home Assistant) con, se vuoi, il sensore di umidità del terreno. Le zone senza elettrovalvola né sensore non compaiono. Il nome della zona è quello dell'elettrovalvola.")) + "</p>" +
+      var h = '<p class="note-sm">' + esc(T("Ogni zona è un'elettrovalvola (interruttore o valvola di Home Assistant) con, se vuoi, uno o più sensori di umidità del terreno. Le zone senza elettrovalvola né sensore non compaiono. Il nome della zona è quello dell'elettrovalvola.")) + "</p>" +
         '<p class="note-sm">' + esc(T("Nella plancia ogni zona ha un cursore con la durata: Home Assistant chiude l'elettrovalvola da solo allo scadere, anche con la plancia chiusa.")) + "</p>";
       for (var i = 1; i <= 4; i++) {
         h += one("d.garden_z" + i + "_sw", "switch_any", T("Zona {n}: elettrovalvola", { n: i }), i === 1 ? T("es. irrigazione prato") : "") +
-          one("d.garden_z" + i + "_moist", "moisture", T("Zona {n}: umidità terreno", { n: i }), T("sensore in %"));
+          multi("g" + i + ".moist", "moisture", T("Zona {n}: umidità terreno", { n: i }), i === 1 ? T("sensori in %, anche più di uno per zona") : "");
       }
       return h;
     }
@@ -294,7 +319,7 @@
         D.rooms.splice(i, 1); openRoom = -1;
       }
       else if (a === "radd") {
-        D.rooms.push({ area_id: null, name: T("Nuova stanza"), image: "salotto", lights: [], motion: [], openings: [], temperature: [], covers: [] });
+        D.rooms.push(newRoom(null, T("Nuova stanza"), "salotto"));
         openRoom = D.rooms.length - 1; render(true);
         later0(function () { var inp = $('.hr.open .hf-in', body); if (inp) { inp.scrollIntoView({ block: "center", behavior: "smooth" }); inp.focus(); inp.select(); } });
         return;
@@ -336,17 +361,18 @@
         if (!K.ok(id, s)) return;
         var chosen = P.sel.indexOf(id) > -1;
         /* niente entità nascoste o di configurazione (tranne quelle già scelte) */
-        if (!chosen && e && (e.hidden || (e.entity_category && /^(light|switch)\./.test(id)))) return;
+        if (!chosen && e && (e.hidden || (e.entity_category && (/^(light|switch)\./.test(id) || (K.loose && untyped(id, s)))))) return;
         var a = areaOf(id), an = areaName(a), n = name(id);
         if (q && (n + " " + id + " " + an).toLowerCase().indexOf(q) < 0) return;
-        rows.push({ id: id, n: n, an: an, near: !!(P.area && a === P.area), s: s, chosen: chosen });
+        rows.push({ id: id, n: n, an: an, near: !!(P.area && a === P.area), s: s, chosen: chosen, un: !!K.loose && untyped(id, s) });
       });
       rows.sort(function (x, y) { return (K.rank ? K.rank(y.id, y.s) - K.rank(x.id, x.s) : 0) || (y.near - x.near) || x.n.localeCompare(y.n); });
       var more = rows.length > 250; rows = rows.slice(0, 250);
-      var cur = P.multiple ? null : getF(P.f);
+      var cur = P.multiple ? null : getF(P.f), sep = false;
       $("#hk-list").innerHTML = rows.map(function (r) {
-        var on = P.multiple ? r.chosen : r.id === cur, warn = P.kind === "lights" && looksAppliance(r.id);
-        return '<button class="hk-row' + (on ? " on" : "") + (na(r.s) ? " na" : "") + '" type="button" role="option" aria-selected="' + on + '" data-id="' + esc(r.id) + '">' +
+        var on = P.multiple ? r.chosen : r.id === cur, warn = P.kind === "lights" && looksAppliance(r.id), top = "";
+        if (r.un && !sep) { sep = true; top = '<p class="hk-sep" role="presentation"><b>' + esc(T("Sensori senza tipo")) + "</b> " + esc(T("Non dicono a Home Assistant che cosa sono (capita con quelli fatti con ESP32). Se uno è il tuo, sceglilo lo stesso.")) + "</p>"; }
+        return top + '<button class="hk-row' + (on ? " on" : "") + (na(r.s) ? " na" : "") + '" type="button" role="option" aria-selected="' + on + '" data-id="' + esc(r.id) + '">' +
           '<span class="hk-ck"><i class="mdi mdi-check"></i></span><span class="hk-t"><b>' + esc(r.n) + (warn ? ' <i class="mdi mdi-alert hk-w" title="' + esc(T("Sembra un elettrodomestico o una presa, non una luce")) + '"></i>' : "") + "</b><small>" + esc(r.id + (r.an ? " · " + r.an : "") + " · " + stateTxt(r.s)) + "</small></span>" +
           (P.used[r.id] ? '<em class="tag">' + esc(T("già in {n}", { n: P.used[r.id] })) + "</em>" : "") + "</button>";
       }).join("") + (more ? '<p class="hf-empty">' + esc(T("Ce ne sono altre: scrivi qualcosa per cercarle")) + "</p>" : "") + (!rows.length ? '<p class="hf-empty">' + esc(T("Nessuna entità trovata")) + "<br>" + esc(T("Se esiste ma non compare, potrebbe essere disattivata: attivala in Impostazioni → Dispositivi e servizi → Entità.")) + "</p>" : "");
@@ -376,12 +402,18 @@
       api.toast(T("Hai modifiche non salvate: tocca di nuovo per scartarle"), "mdi-alert-circle", "var(--warn)");
       clearTimeout(confirmT); confirmT = setTimeout(resetCancel, 4000);
     }
+    /* gli elenchi vuoti degli altri sensori di umidità non si salvano: con un sensore solo la configurazione resta quella di prima */
+    function tidy(d) {
+      var o = {};
+      Object.keys(d).forEach(function (k) { if (!/^garden_z\d_moist_more$/.test(k) || d[k].length) o[k] = d[k]; });
+      return o;
+    }
     function save() {
       var bad = D.rooms.map(function (r, i) { return r.name.trim() ? -1 : i; }).filter(function (i) { return i > -1; })[0];
       if (bad !== undefined) { tab = "rooms"; openRoom = bad; render(); api.toast(T("Dai un nome a ogni stanza"), "mdi-alert-circle", "var(--warn)"); return; }
       var btn = $("#hb-save"); btn.disabled = true;
-      var payload = { type: "aurora_glass/config/save", entry_id: api.entryId, rooms: D.rooms.map(function (r) { return { area_id: r.area_id, name: r.name.trim(), image: r.image, lights: r.lights, motion: r.motion, openings: r.openings, temperature: r.temperature, covers: r.covers }; }),
-        devices: D.devices, scenes: D.scenes };
+      var payload = { type: "aurora_glass/config/save", entry_id: api.entryId, rooms: D.rooms.map(function (r) { return newRoom(r.area_id, r.name.trim(), r.image, r); }),
+        devices: tidy(D.devices), scenes: D.scenes };
       H().callWS(payload).then(function () {
         close();
         api.toast(T("Salvato: la plancia si aggiorna su tutti i dispositivi"), "mdi-content-save-check", "var(--ok)");

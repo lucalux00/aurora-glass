@@ -31,7 +31,7 @@ jobs:
       - run: pip install pytest-homeassistant-custom-component==0.13.375
       - run: python -m pytest -q
   card:
-    # scheda: pacchetto allineato ai sorgenti, frasi tradotte, banco di prova con i pulsanti premuti a 390 e 1280 px
+    # scheda: pacchetto allineato ai sorgenti, frasi tradotte, conti delle fasce orarie, banco di prova con i pulsanti premuti a 390 e 1280 px
     name: Scheda e banco di prova
     runs-on: ubuntu-latest
     steps:
@@ -44,5 +44,6 @@ jobs:
           node-version: "22"
       - run: python tools/build.py --check
       - run: node tools/check_i18n.mjs
+      - run: node tools/check_tariffe.mjs
       - run: python tools/build.py
       - run: node tools/check_harness.mjs

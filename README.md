@@ -29,7 +29,7 @@ Already installed it with HACS? Updating to 2026.11 moves it to the Marketplace 
 
 **The wizard:**
 - **Your dashboard** — sidebar name, icon, language (automatic, English, Italian).
-- **Rooms** — the areas that have lights are already selected. For each room type the name you want and check lights, motion sensors, doors/windows/locks and temperature (pre-filled). Rooms without an area can be added too.
+- **Rooms** — the areas that have lights are already selected. For each room type the name you want and check lights, motion sensors, doors/windows/locks, smoke and gas detectors and temperature (pre-filled). Rooms without an area can be added too.
 - **Lights without a room** — lights and relays (Shelly, Sonoff…) that are in no area are listed on one screen, already placed in the right room from their names ("Kitchen ceiling" → Kitchen). Check, adjust, done — even with 10 rooms. Optionally put them in those Home Assistant areas too.
 - **Your home** — alarm panel, weather, air conditioner, whole-house power (W) and energy (kWh), cameras, currency. Leave a field empty to hide that part.
 - **Quick scenes** — what *Good morning*, *Cinema* and *Dinner* turn on (lights, or a scene/script).
@@ -45,14 +45,16 @@ Without Marketplace or HACS: copy `custom_components/aurora_glass` into your con
 - Sky and colours follow the real time of day
 - Your rooms, your names: as many rooms and lights as you have
 - Dimmable lights show their brightness on the button ("On · 60%" and a thin level bar); tap to switch, press and hold for the Home Assistant dialog with brightness and color
-- 50 ready-made button images and GIFs (lights, scenes, sensors, alarm, climate), editable from the dashboard
+- 52 ready-made button images and GIFs (lights, scenes, sensors, alarm, climate), editable from the dashboard
 - Alarm panel with code, cameras with live view
+- Smoke, gas and carbon monoxide detectors in each room, home-made ESP32 ones included: when one goes off, a red warning with its name appears on every page. If a detector stops answering, the dashboard says so. The warning is only on the dashboard: it does not replace a certified detector with its own siren, and a notification on your phone needs a Home Assistant automation
 - Climate control for one or more air conditioners (a row to switch between them); infrared ones (SwitchBot, Broadlink…) are shown as "last command", because Home Assistant can't know if they are really on
 - Top bar you can tap: the lights that are on (tap one to turn it off) and the rooms with motion, with when each sensor last saw someone
 - Covers in each room (shutters, blinds, curtains, awnings, garage doors, cover groups): open, stop and close with the state and position ("Open · 60%"); tap the name for the exact position. Found automatically in the room's area, or chosen in "Rooms and devices"
-- Garden: up to 4 watering zones with a duration slider. The valve closes by itself when time is up, even with the dashboard closed or after a restart; if the valve doesn't answer, Home Assistant keeps retrying until it reports closed and shows a notification
+- Garden: up to 4 watering zones with a duration slider and one or more soil moisture sensors per zone. The valve closes by itself when time is up, even with the dashboard closed or after a restart; if the valve doesn't answer, Home Assistant keeps retrying until it reports closed and shows a notification
 - Robot vacuums and mowers, weather station, Home Assistant server and UPS (NUT) panels, chosen from "Rooms & devices" on the dashboard
 - Energy view: live power, kWh today / yesterday / month / year (worked out from your meter's history, no extra sensors needed, even if Home Assistant reset the meter's statistics) and costs = kWh × your tariff; appliances with their power sensors
+- Single rate, two bands (F1 and F23), three bands (F1, F2 and F3), or the price read from a sensor. With bands you see how much you use and spend in each one: today, this month, last month and this year. The bands are the Italian ones set by ARERA, public holidays included; anywhere else use a sensor that gives the current price
 - English and Italian; automatic mode follows each user's language
 - **Privacy:** everything runs locally. The only external request is Google Fonts (Manrope, Sora).
 
@@ -79,20 +81,48 @@ rooms:
     temperature: sensor.living_room_temperature
   - name: Kitchen
     lights: [light.kitchen]
+    smoke: binary_sensor.kitchen_smoke
+garden:
+  zones:
+    - name: Lawn
+      switch: switch.lawn_irrigation
+      moisture: [sensor.lawn_moisture_north, sensor.lawn_moisture_south]
 entities:
   alarm: alarm_control_panel.home
   weather: weather.forecast_home
   energy:
     power: sensor.house_power
     energyTotal: sensor.house_energy
+    tariff: { entity: sensor.energy_price }   # optional: price per kWh right now
 ```
 
 Every option is in [`package/english/card-example.yaml`](package/english/card-example.yaml).
+
+## ESP32 sensors (ESPHome)
+Aurora Glass recognises a sensor from its *class*. With ESPHome you set it yourself, with `device_class`:
+
+```yaml
+binary_sensor:
+  - platform: gpio            # detector with a digital output
+    pin: GPIO13               # the pin you use
+    name: Kitchen smoke
+    device_class: smoke
+```
+
+| What it measures | `device_class` | Where it appears |
+|---|---|---|
+| Smoke, gas, carbon monoxide | `smoke`, `gas`, `carbon_monoxide` | The room's detectors, with the red warning |
+| Motion, presence (radar) | `motion`, `occupancy`, `presence` | The room's motion |
+| Doors and windows | `door`, `window`, `garage_door`, `opening` | The room's doors and windows |
+
+With an analog sensor (an MQ-2, for example) use `platform: analog_threshold`, with `sensor_id` and the threshold you measured. A sensor without a class can still be chosen: **Rooms and devices** → the room → add a detector, a motion sensor or a door, under *Sensors without a type*.
 
 ## Troubleshooting
 - *No sidebar entry after the wizard* — reload the page (Ctrl+F5).
 - *Grey lights* — the device is offline or the entity was removed: *Configure → Rooms*.
 - *Costs at zero* — tap the *Tariff* bar in the Energy view and enter your price per kWh.
+- *Time-of-use rate* — tap the *Tariff* bar → *I have a time-of-use or variable rate*. The choice is saved in Home Assistant and applies to every device, so it needs an administrator.
+- *My sensor only says F1, F2 or F3* — choose *Three bands* and enter the prices: Aurora Glass works out the band by itself. *From a sensor* is for sensors that give a price (€/kWh, ct/kWh, €/MWh).
 
 ## Remove
 Settings → Devices & services → Aurora Glass → Delete, then uninstall it from the Marketplace (or HACS).

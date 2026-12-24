@@ -37,6 +37,7 @@
           "lights": "Lights",
           "motion": "Motion sensors",
           "openings": "Doors, windows and locks",
+          "smoke": "Smoke, gas and carbon monoxide detectors",
           "temperature": "Temperature sensor",
           "covers": "Covers: shutters, blinds, curtains",
           "image": "Button picture"
@@ -44,7 +45,8 @@
         "data_description": {
           "lights": "Each light becomes a button with an animated picture. Switches work too.",
           "image": "The illustration used for this room's light buttons.",
-          "covers": "Open, stop and close them from the room; tap the name for the position. Cover groups work too."
+          "covers": "Open, stop and close them from the room; tap the name for the position. Cover groups work too.",
+          "smoke": "When one goes off, the dashboard shows a red warning on every page. Home-made ESP32 ones work too: with ESPHome set device_class: smoke (or gas, carbon_monoxide)."
         }
       },
       "lights": {
@@ -138,12 +140,14 @@
           "lights": "Lights",
           "motion": "Motion sensors",
           "openings": "Doors, windows and locks",
+          "smoke": "Smoke, gas and carbon monoxide detectors",
           "temperature": "Temperature sensor",
           "covers": "Covers: shutters, blinds, curtains",
           "image": "Button picture"
         },
         "data_description": {
-          "covers": "Open, stop and close them from the room; tap the name for the position. Cover groups work too."
+          "covers": "Open, stop and close them from the room; tap the name for the position. Cover groups work too.",
+          "smoke": "When one goes off, the dashboard shows a red warning on every page. Home-made ESP32 ones work too: with ESPHome set device_class: smoke (or gas, carbon_monoxide)."
         }
       },
       "lights": {

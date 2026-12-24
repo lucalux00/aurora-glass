@@ -26,6 +26,13 @@
   S["binary_sensor.front_door"] = st("binary_sensor.front_door", "off", { friendly_name: "Front door", device_class: "door" });
   S["binary_sensor.kitchen_window"] = st("binary_sensor.kitchen_window", "on", { friendly_name: "Kitchen window", device_class: "window" });
   S["lock.front"] = st("lock.front", "locked", { friendly_name: "Front lock" });
+  /* 3.10.0 · rilevatori: fumo e gas comprati, monossido che non risponde, un ESP32 che non dice che cos'è e un ESP32 di presenza */
+  S["binary_sensor.kitchen_smoke"] = st("binary_sensor.kitchen_smoke", "off", { friendly_name: "Kitchen smoke detector", device_class: "smoke" });
+  S["binary_sensor.kitchen_gas"] = st("binary_sensor.kitchen_gas", "off", { friendly_name: "Kitchen gas detector", device_class: "gas" });
+  S["binary_sensor.boiler_co"] = st("binary_sensor.boiler_co", "unavailable", { friendly_name: "Boiler CO alarm", device_class: "carbon_monoxide" });
+  S["binary_sensor.esp32_gpio4"] = st("binary_sensor.esp32_gpio4", "off", { friendly_name: "ESP32 GPIO4" });
+  S["binary_sensor.esp32_radar"] = st("binary_sensor.esp32_radar", "off", { friendly_name: "ESP32 radar", device_class: "occupancy" });
+  S["binary_sensor.esp32_status"] = st("binary_sensor.esp32_status", "on", { friendly_name: "ESP32 Status" });
   S["sensor.living_temp"] = st("sensor.living_temp", "21.4", { unit_of_measurement: "°C", device_class: "temperature" });
   S["sensor.bedroom_temp"] = st("sensor.bedroom_temp", "17.2", { unit_of_measurement: "°C", device_class: "temperature" });
   S["alarm_control_panel.home"] = st("alarm_control_panel.home", "disarmed", { friendly_name: "Home alarm", supported_features: 7 });
@@ -52,6 +59,9 @@
   S["sensor.moist_zone1"] = st("sensor.moist_zone1", "48", { unit_of_measurement: "%" });
   S["valve.irr_zone2"] = st("valve.irr_zone2", "closed", { friendly_name: "Irrigazione Siepe", supported_features: 3 });
   S["sensor.moist_zone2"] = st("sensor.moist_zone2", "26", { unit_of_measurement: "%" });
+  /* 3.10.0 · altri due sensori del terreno, uno che non risponde */
+  S["sensor.moist_zone2_b"] = st("sensor.moist_zone2_b", "61", { unit_of_measurement: "%", device_class: "moisture", friendly_name: "Siepe lato strada" });
+  S["sensor.moist_zone2_c"] = st("sensor.moist_zone2_c", "unavailable", { unit_of_measurement: "%", device_class: "moisture", friendly_name: "Siepe in fondo al giardino, vicino al cancello" });
   S["sensor.srv_cpu"] = st("sensor.srv_cpu", "18", { unit_of_measurement: "%" });
   S["sensor.srv_ram"] = st("sensor.srv_ram", "42", { unit_of_measurement: "%" });
   S["sensor.srv_temp"] = st("sensor.srv_temp", "38.5", { unit_of_measurement: "°C" });
@@ -135,6 +145,10 @@
   S["sensor.washing_machine_power"] = st("sensor.washing_machine_power", "460", { friendly_name: "Washing machine Power", unit_of_measurement: "W", device_class: "power" });
   S["sensor.dishwasher_power"] = st("sensor.dishwasher_power", "0.7", { friendly_name: "shelly1pm-E8DB84A07C8F Power", unit_of_measurement: "W", device_class: "power" });
   S["sensor.house_energy"] = st("sensor.house_energy", "10843.4", { unit_of_measurement: "kWh", device_class: "energy", state_class: "total_increasing" });
+  /* 3.10.0 · prezzo dell'energia da un sensore: €/MWh con lo storico, €/kWh senza storico, e uno che non risponde */
+  S["sensor.energy_price"] = st("sensor.energy_price", "187.4", { friendly_name: "Prezzo energia adesso", unit_of_measurement: "€/MWh", state_class: "measurement" });
+  S["sensor.energy_price_no_history"] = st("sensor.energy_price_no_history", "0.2125", { friendly_name: "Prezzo fornitore", unit_of_measurement: "€/kWh" });
+  S["sensor.energy_price_offline"] = st("sensor.energy_price_offline", "unavailable", { friendly_name: "Prezzo di riserva", unit_of_measurement: "ct/kWh" });
   S["light.hall"] = st("light.hall", "off", { friendly_name: "Hall light" });
   var entities = {}, devices = { d_ac: { id: "d_ac", area_id: "bedroom", name: "Bedroom AC" } }, areas = { living: { area_id: "living", name: "Living room" }, kitchen: { area_id: "kitchen", name: "Kitchen" }, bedroom: { area_id: "bedroom", name: "Bedroom" } };
   Object.keys(S).forEach(function (id) { entities[id] = { entity_id: id, area_id: /living|tv_strip/.test(id) ? "living" : /kitchen|coffee/.test(id) ? "kitchen" : null }; });
@@ -144,7 +158,7 @@
     d_door: { id: "d_door", name: "Sensore porta ingresso", area_id: "living" }, d_motion: { id: "d_motion", name: null, area_id: "living" } });
   [["camera.ingresso", "d_cam"], ["light.ingresso_floodlight", "d_cam"], ["siren.ingresso_siren", "d_cam"], ["sensor.ingresso_battery", "d_cam", "diagnostic"], ["light.ingresso_status_led", "d_cam", "config"],
    ["vacuum.roborock", "d_vac"], ["sensor.roborock_battery", "d_vac", "diagnostic"], ["binary_sensor.front_door", "d_door"], ["sensor.front_door_battery", "d_door", "diagnostic"],
-   ["binary_sensor.living_motion", "d_motion"], ["sensor.living_motion_battery", "d_motion", "diagnostic"]].forEach(function (x) { entities[x[0]].device_id = x[1]; if (x[2]) entities[x[0]].entity_category = x[2]; });
+   ["binary_sensor.living_motion", "d_motion"], ["sensor.living_motion_battery", "d_motion", "diagnostic"], ["binary_sensor.esp32_status", undefined, "diagnostic"]].forEach(function (x) { entities[x[0]].device_id = x[1]; if (x[2]) entities[x[0]].entity_category = x[2]; });
   /* statistiche del contatore: a settembre Home Assistant ha azzerato la somma (change negativo), il contatore dice +367 kWh */
   function statRows(per, from) {
     var now = new Date(), rows = [], d, i;
@@ -154,13 +168,21 @@
       return rows;
     }
     if (per === "day") { for (i = 14; i >= 0; i--) { d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i); rows.push({ start: d.getTime(), change: i === 4 ? -900 : 5 + (i % 4), state: 10800 + (14 - i) * 6 }); } return rows; }
-    for (i = 48; i >= 0; i--) { d = new Date(now.getTime() - i * 3600e3); d.setMinutes(0, 0, 0); rows.push({ start: d.getTime(), change: 0.25, state: 10840 + (48 - i) * 0.25 }); }
+    /* ore finite, come Home Assistant: 0,25 kWh l'una, da quando le chiede la pagina (almeno 48) */
+    var n = Math.max(48, Math.ceil((now - new Date(from)) / 3600e3));
+    for (i = n; i >= 0; i--) { d = new Date(now.getTime() - i * 3600e3); d.setMinutes(0, 0, 0); rows.push({ start: d.getTime(), change: 0.25, state: 10852 - i * 0.25 }); }
+    return rows;
+  }
+  /* prezzo registrato ora per ora (media): 0,10 di notte e 0,30 di giorno; prima di 5 giorni fa non c'era */
+  function priceRows(id) {
+    var now = Date.now(), rows = [], k = /mwh/i.test(S[id].attributes.unit_of_measurement) ? 1000 : 1;
+    for (var i = 120; i >= 0; i--) { var d = new Date(now - i * 3600e3); d.setMinutes(0, 0, 0); rows.push({ start: d.getTime(), mean: (d.getHours() < 7 ? 0.10 : 0.30) * k }); }
     return rows;
   }
   var stored = q.get("cfg") === "default" ? null : {
     rooms: [
       { area_id: "living", name: "Living room", image: "salotto", lights: ["light.living_room_lamp", "light.living_room_ceiling", "light.tv_strip"], motion: ["binary_sensor.living_motion"], openings: ["binary_sensor.front_door", "lock.front"], temperature: ["sensor.living_temp"], covers: ["cover.living_shutter", "cover.garage_door", "cover.all_covers"] },
-      { area_id: "kitchen", name: "Kitchen", image: "cucina", lights: ["light.kitchen", "light.kitchen_island", "switch.coffee_machine"], motion: ["binary_sensor.kitchen_motion"], openings: ["binary_sensor.kitchen_window"], temperature: [] },
+      { area_id: "kitchen", name: "Kitchen", image: "cucina", lights: ["light.kitchen", "light.kitchen_island", "switch.coffee_machine"], motion: ["binary_sensor.kitchen_motion"], openings: ["binary_sensor.kitchen_window"], smoke: ["binary_sensor.kitchen_smoke"], temperature: [] },
       { area_id: "bedroom", name: "Bedroom", image: "camera", lights: ["light.bedroom"], motion: [], openings: [], temperature: ["sensor.bedroom_temp"], covers: ["cover.bedroom_curtain"] },
       { area_id: null, name: "Office <b>&</b> study", image: "sgabuzzino", lights: ["light.office"], motion: [], openings: [], temperature: [] },
       { area_id: null, name: "Bathroom", image: "bagno_piccolo", lights: ["light.bathroom"], motion: [], openings: [], temperature: [] }
@@ -186,7 +208,7 @@
     if (d.climate && d.climate.length) { ent.climate = d.climate[0]; ent.climates = d.climate; }
     var en = {}; if (d.power) { en.power = d.power; ent.power = d.power; } if (d.energy) en.energyTotal = d.energy;
     if (d.appliances && d.appliances.length) en.appliances = d.appliances.map(function (a) { return { p: a }; });
-    if (Object.keys(en).length) ent.energy = en;
+    if (Object.keys(en).length) { if (d.tariff) en.tariff = d.tariff; ent.energy = en; }
     if (d.cameras && d.cameras.length) ent.cameras = d.cameras.map(function (c) { return { cam: c, img: c, live: c, poll: 10 }; });
     var al = (d.alarms || []).filter(function (a) { return a !== d.alarm; }); if (al.length) ent.alarms = al;
     if (d.vacuums && d.vacuums.length) { ent.vacuums = d.vacuums; ent.vacuum = d.vacuums[0]; }
@@ -195,27 +217,47 @@
     if (ws) ent.weather_station = ws;
     var srv = pick({ cpu: "server_cpu", ram: "server_ram", temp: "server_temp", disk: "server_disk" }); if (srv) ent.server = srv;
     var ups = pick({ battery: "ups_battery", load: "ups_load", runtime: "ups_runtime", status: "ups_status", voltage: "ups_voltage" }); if (ups) ent.ups = ups;
-    var zones = []; for (var i = 1; i <= 4; i++) if (d["garden_z" + i + "_sw"] || d["garden_z" + i + "_moist"]) zones.push({ switch: d["garden_z" + i + "_sw"] || null, moisture: d["garden_z" + i + "_moist"] || null });
+    var zones = []; for (var i = 1; i <= 4; i++) {
+      var ms = [d["garden_z" + i + "_moist"]].concat(d["garden_z" + i + "_moist_more"] || []).filter(Boolean), z = { switch: d["garden_z" + i + "_sw"] || null, moisture: ms[0] || null };
+      if (ms.length > 1) z.moistures = ms;
+      if (z.switch || z.moisture) zones.push(z);
+    }
     var sc = [];
     ["morning", "cinema", "dinner"].forEach(function (id) { var v = o.scenes[id] || [], ha = v.filter(function (x) { return /^(scene|script)\./.test(x); }); if (ha.length) sc.push({ id: id, entity: ha[0] }); else if (v.length) sc.push({ id: id, lights: v }); });
     sc.push({ id: "night", alarm: o.scenes.night_alarm && d.alarm ? "armed_night" : null }, { id: "away", alarm: o.scenes.away_alarm && d.alarm ? "armed_away" : null });
-    var c = { language: lang, assets: "../../dist/btn/", button_style: q.get("btn") || "img", climate_style: q.get("clstyle") || "split", rooms: o.rooms.map(function (r) { return { name: r.name, area: r.area_id, image: r.image, lights: r.lights, motion: r.motion, openings: r.openings, temperature: r.temperature, covers: r.covers || [] }; }), scenes: sc, entities: ent, currency: d.currency };
+    var c = { language: lang, assets: "../../dist/btn/", button_style: q.get("btn") || "img", climate_style: q.get("clstyle") || "split", rooms: o.rooms.map(function (r) { return { name: r.name, area: r.area_id, image: r.image, lights: r.lights, motion: r.motion, openings: r.openings, smoke: r.smoke || [], temperature: r.temperature, covers: r.covers || [] }; }), scenes: sc, entities: ent, currency: d.currency };
     if (zones.length) c.garden = { zones: zones };
     if (d.vacuum_model) c.vacuum_model = d.vacuum_model;
     if (q.get("edit") !== "0") c.entry_id = "test_entry";
     return c;
   }
-  window.SAVES = []; window.IRR_ENDS = {}; window.IRR_CLOSING = {}; window.VALVE_STUCK = false;
+  window.SAVES = []; window.TARIFFS = []; window.STATQ = []; window.IRR_ENDS = {}; window.IRR_CLOSING = {}; window.VALVE_STUCK = false;
   hass.entities = entities; hass.devices = devices; hass.areas = areas;
   if (q.get("admin") === "0") hass.user.is_admin = false;
   hass.callWS = function (m) {
     if (m.type === "aurora_glass/config") return stored ? Promise.resolve(JSON.parse(JSON.stringify(stored))) : Promise.reject({ message: "not found" });
     if (m.type === "aurora_glass/config/save") {
-      window.SAVES.push(m); stored = { rooms: m.rooms, devices: m.devices, scenes: m.scenes };
+      window.SAVES.push(m);
+      /* come editor.py: la tariffa a fasce non passa da qui, resta quella salvata */
+      var tar = stored && stored.devices.tariff; stored = { rooms: m.rooms, devices: Object.assign({}, m.devices), scenes: m.scenes };
+      delete stored.devices.tariff; if (tar) stored.devices.tariff = tar;
       setTimeout(function () { panel.panel = { config: { card: cardFrom(stored) } }; }, 300);   /* Home Assistant registra di nuovo la pagina */
       return Promise.resolve({ saved: true });
     }
-    if (m.type === "recorder/statistics_during_period") { var r = {}; r[m.statistic_ids[0]] = statRows(m.period, m.start_time); return Promise.resolve(r); }
+    /* 3.10.0: come editor.py, solo per gli amministratori e solo le tre forme previste */
+    if (m.type === "aurora_glass/tariff/save") {
+      if (!hass.user.is_admin) return Promise.reject({ code: "unauthorized", message: "Unauthorized" });
+      var form = m.tariff ? Object.keys(m.tariff).sort().join() : "";
+      if (["", "f1,f23", "f1,f2,f3", "entity"].indexOf(form) < 0) return Promise.reject({ code: "invalid_format", message: "invalid tariff" });
+      window.TARIFFS.push(m.tariff); delete stored.devices.tariff; if (m.tariff) stored.devices.tariff = m.tariff;
+      setTimeout(function () { panel.panel = { config: { card: cardFrom(stored) } }; }, 300);
+      return Promise.resolve({ saved: true });
+    }
+    if (m.type === "recorder/statistics_during_period") {
+      window.STATQ.push(m);
+      var r = {}; m.statistic_ids.forEach(function (id) { var x = /price/.test(id) ? (S[id] && !/no_history/.test(id) ? priceRows(id) : null) : statRows(m.period, m.start_time); if (x) r[id] = x; });
+      return Promise.resolve(r);
+    }
     if (m.type === "history/history_during_period") return Promise.resolve({});
     /* 3.8.2: timer dell'irrigazione e foto, come actions.py */
     var zoneIds = stored ? [1, 2, 3, 4].map(function (i) { return stored.devices["garden_z" + i + "_sw"]; }).filter(Boolean) : [];

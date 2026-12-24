@@ -165,6 +165,38 @@
     return s;
   } };
 
+  /* rilevatore di fumo (3.10.0): a riposo spia verde, quando scatta anelli rossi e fumo che sale.
+     Niente spunta a riposo: l'immagine grigia di un rilevatore che non risponde non deve sembrare un «tutto a posto» */
+  ART.sensore_fumo = { hue: 212, dim: false, out: 'pair', draw: function (on, t) {
+    var fl = on ? .55 + .45 * Math.abs(sn(t, 1)) : 0;
+    var s = R(0, 0, 256, 256, on ? lg([[0, '#5a1020'], [.6, '#2c0a16'], [1, '#14060c']]) : lg([[0, '#22345c'], [.6, '#141f3c'], [1, '#0a1024']]));
+    // soffitto
+    s += P('0,0 256,0 256,46 0,62', on ? '#7a2434' : '#3a5080') + P('0,62 256,46 256,50 0,66', 'rgba(255,255,255,.14)');
+    if (on) {
+      s += glow(128, 122, 160, '#FF3B5C', .38);   // fermo: un alone che pulsa su tutta l'immagine raddoppia il peso della GIF
+      for (var k = 0; k < 3; k++) { var q = fr(t + k / 3); s += '<ellipse cx="128" cy="122" rx="' + f(90 + q * 74) + '" ry="' + f(50 + q * 62) + '" fill="none" stroke="#FF6B81" stroke-width="' + f(6 - q * 4) + '" opacity="' + f(.85 * (1 - q)) + '"/>'; }
+      // fumo: sbuffi sfumati che salgono dal basso e si aprono sotto al rilevatore
+      var puffs = '';
+      for (var i = 0; i < 12; i++) {
+        var u = fr(t + i / 12), side = (i % 3) - 1, x = 128 + side * (10 + u * 52) + 10 * sn(u, 1, i * .21), y = 278 - u * 162, r = 15 + u * 24;
+        puffs += C(x, y, r, i % 2 ? '#F3EDF0' : '#C9BEC6', 'opacity="' + f(Math.sin(Math.PI * u) * .62) + '"');
+      }
+      s += A.blur(puffs, 8);
+    } else s += glow(128, 130, 130, '#7FB2FF', .2);
+    // base e corpo del rilevatore
+    var d = E(128, 86, 82, 21, 'rgba(0,0,0,.35)') + E(128, 80, 78, 19, '#C9D1DF') + E(128, 78, 78, 19, '#F4F7FB');
+    d += PA('M50 80 Q52 122 72 134 Q128 158 184 134 Q204 122 206 80 Q128 118 50 80Z', lg([[0, '#FFFFFF'], [1, '#AEB8CA']], { x1: 0, y1: 0, x2: 1, y2: 1 }));
+    // feritoie
+    for (var v = 0; v < 9; v++) { var a = (v - 4) / 4, vx = 128 + a * 68, vy = 113 - Math.abs(a) * 11; d += R(vx - 4, vy, 8, 11, on ? '#5b2430' : '#34435f', 3, 'transform="rotate(' + f(-a * 14) + ' ' + f(vx) + ' ' + f(vy) + ')"'); }
+    d += E(128, 133, 40, 11, '#E3E9F2') + E(128, 134, 24, 6.5, '#C3CCDB');
+    // spia
+    var led = on ? '#FF2D4F' : '#34D399';
+    d += glow(128, 134, on ? 46 : 22, led, on ? .95 * fl : .75) + E(128, 134, 8, 4.6, led) + E(125.6, 132.8, 2.8, 1.5, 'rgba(255,255,255,.8)');
+    s += '<g transform="translate(-32 -14) scale(1.25)">' + d + '</g>';
+    if (on) s += C(208, 216, 24 + 2 * Math.abs(sn(t, 1)), '#fff') + R(204, 201, 8, 19, '#E11D48', 4) + C(208, 228, 4.6, '#E11D48');
+    return s;
+  } };
+
   /* ============================================================ ALLARME */
   function ring(on, t, col, k) {
     var s = '';

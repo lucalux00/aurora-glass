@@ -31,6 +31,7 @@ from .const import (
 from .helpers import (
     MOTION_CLASSES,
     OPEN_CLASSES,
+    SMOKE_CLASSES,
     area_name,
     as_list,
     currency_symbol,
@@ -94,8 +95,11 @@ class AuroraFlowSteps:
             for area_id in areas:
                 if area_id in old:
                     room = dict(old[area_id])
-                    if "covers" not in room:   # stanze salvate prima della 3.9.0: si propongono le tapparelle dell'area
-                        room["covers"] = detect_room(hass, area_id).get("covers", [])
+                    # stanze salvate prima della 3.9.0 (tapparelle) o della 3.10.0 (fumo e gas): si propone quello che c'è nell'area
+                    missing = [k for k in ("covers", "smoke") if k not in room]
+                    if missing:
+                        found = detect_room(hass, area_id)
+                        room.update({k: found[k] for k in missing})
                     self._queue.append(room)
                     continue
                 name = area_name(hass, area_id)
@@ -141,6 +145,7 @@ class AuroraFlowSteps:
                     "lights": user_input.get("lights") or [],
                     "motion": user_input.get("motion") or [],
                     "openings": user_input.get("openings") or [],
+                    "smoke": user_input.get("smoke") or [],
                     "temperature": user_input.get("temperature") or [],
                     "covers": user_input.get("covers") or [],
                 }
@@ -155,6 +160,7 @@ class AuroraFlowSteps:
             vol.Optional("lights", description=_sv(room.get("lights"))): _ent(True, include_entities=self._lamp_list(room.get("lights"))),
             vol.Optional("motion", description=_sv(room.get("motion"))): _ent(True, filter=[{"domain": "binary_sensor", "device_class": list(MOTION_CLASSES)}]),
             vol.Optional("openings", description=_sv(room.get("openings"))): _ent(True, filter=[{"domain": "binary_sensor", "device_class": list(OPEN_CLASSES)}, {"domain": "lock"}]),
+            vol.Optional("smoke", description=_sv(room.get("smoke"))): _ent(True, filter=[{"domain": "binary_sensor", "device_class": list(SMOKE_CLASSES)}]),
             vol.Optional("temperature", description=_sv(room.get("temperature"))): _ent(True, filter=[{"domain": "sensor", "device_class": "temperature"}]),
             vol.Optional("covers", description=_sv(room.get("covers"))): _ent(True, domain="cover"),
             vol.Required("image", default=room.get("image") or guess_image(room.get("name", ""))): selector.SelectSelector(

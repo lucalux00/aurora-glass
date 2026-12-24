@@ -38,6 +38,11 @@ rooms:
     temperature: sensor.soggiorno_temperatura
   - name: Cucina
     lights: [light.cucina, light.isola]
+    smoke:                          # rilevatori di fumo, gas e monossido (anche fatti con ESP32):
+      - binary_sensor.fumo_cucina   # se uno scatta, avviso rosso in ogni pagina
+      - entity: binary_sensor.mq2_cucina
+        name: Gas cucina
+        type: gas                   # smoke, gas, carbon_monoxide (se manca lo capisce da solo)
   - name: Camera da letto
     lights: [light.camera]
     temperature: sensor.camera_temperatura
@@ -69,7 +74,10 @@ garden:
       moisture: sensor.umidita_terreno_prato
     - name: Siepe
       switch: switch.irrigazione_siepe
-      moisture: sensor.umidita_terreno_siepe
+      moisture:                     # piu' sensori nella stessa zona
+        - sensor.umidita_siepe_nord
+        - entity: sensor.umidita_siepe_sud
+          name: Vicino al cancello  # facoltativo
 
 # --- FINESTRE ILLUMINATE nei mondi Casetta, Citta', Montagna e Natale: quale luce le accende.
 #     Se manca, la prima luce di ogni stanza.
@@ -144,7 +152,12 @@ entities:
     lastMonth: sensor.aurora_energia_mese_scorso
     year: sensor.aurora_energia_anno
     voltage: sensor.tensione_casa         # V (facoltativo)
-    price: input_number.prezzo_energia    # costo del kWh
+    price: input_number.prezzo_energia    # costo del kWh (tariffa unica)
+    # Tariffa a fasce o variabile: al posto del prezzo unico scrivi UNA di queste tre righe.
+    # F1 lun-ven 8-19 · F2 lun-ven 7-8 e 19-23, sabato 7-23 · F3 notte, domenica e festivi · F23 = F2 e F3
+    # tariff: { f1: 0.29, f23: 0.26 }           # due fasce, prezzi al kWh
+    # tariff: { f1: 0.29, f2: 0.27, f3: 0.24 }  # tre fasce
+    # tariff: { entity: sensor.prezzo_energia } # il prezzo del momento lo da' un sensore (€/kWh, ct/kWh, €/MWh)
     priceDefault: 0.30                    # prezzo di esempio finche' non imposti il tuo
     limitDefault: 3000                    # W: fondo scala del quadrante
     liveRefresh: 3                        # secondi

@@ -11,6 +11,9 @@
      (per esempio la risorsa /local/aurora-v3/aurora-v3.js), quando arriva sostituisce window.AMB, FX e AR: la scheda e
      i pacchetti finivano per disegnare mondi ed effetti con il motore vecchio (sul telefono il mondo sfarfallava). */
   var AMB = g.AMB, FX = g.FX, AR = g.AR, I18N = g.AuroraI18n, MODS = { AMB: AMB, FX: FX, AR: AR, AuroraI18n: I18N };
+  /* 3.10.0 · lo stesso per i conti delle tariffe e per la finestra «Stanze e dispositivi»: quella di una copia vecchia
+     non conosce le voci nuove e, salvando, le perderebbe */
+  var TF = g.AuroraTariffe, HOMEED = g.AuroraHomeEditor;
   function ownMods() {
     var other = false;
     Object.keys(MODS).forEach(function (k) { if (MODS[k] && g[k] !== MODS[k]) { other = true; g[k] = MODS[k]; } });
@@ -103,14 +106,14 @@
     var BASE = ctx.assets || "assets/btn/", IMG = {};
     ["luce_salotto", "luce_ingresso", "luce_corridoio", "luce_cucina", "luce_balcone", "luce_camera", "luce_cameretta", "luce_bagno_piccolo", "luce_bagno_doccia", "luce_lavanderia", "luce_sgabuzzino",
      "scena_buongiorno", "scena_cinema", "scena_cena", "scena_notte", "scena_esco",
-     "sensore_movimento", "sensore_porta", "sensore_finestra", "sensore_cancello"].forEach(function (k) { IMG[k] = { kind: "pair", off: BASE + k + "_off.png", on: BASE + k + "_on.gif" }; });
+     "sensore_movimento", "sensore_porta", "sensore_finestra", "sensore_cancello", "sensore_fumo"].forEach(function (k) { IMG[k] = { kind: "pair", off: BASE + k + "_off.png", on: BASE + k + "_on.gif" }; });
     IMG.allarme_off = { kind: "single", src: BASE + "allarme_off.png" };
     ["allarme_notte", "allarme_fuori", "allarme_scattato"].forEach(function (k) { IMG[k] = { kind: "single", src: BASE + k + ".gif" }; });
     IMG.clima_off = { kind: "single", src: BASE + "clima_off.png" };
     ["cool", "heat", "dry", "fan", "auto"].forEach(function (k) { IMG["clima_" + k] = { kind: "single", src: BASE + "clima_" + k + ".gif" }; });
     var LIBGROUPS = [[T("Luci"), "luce_"], [T("Scene"), "scena_"], [T("Sensori"), "sensore_"], [T("Allarme"), "allarme_"], [T("Clima"), "clima_"]];
     var LIBNAMES = { luce_salotto: "Salotto", luce_ingresso: "Ingresso", luce_corridoio: "Corridoio", luce_cucina: "Cucina", luce_balcone: "Balcone", luce_camera: "Camera", luce_cameretta: "Cameretta", luce_bagno_piccolo: "Bagno 1", luce_bagno_doccia: "Doccia", luce_lavanderia: "Lavanderia", luce_sgabuzzino: "Sgabuzzino",
-      scena_buongiorno: "Buongiorno", scena_cinema: "Cinema", scena_cena: "Cena", scena_notte: "Notte", scena_esco: "Esco", sensore_movimento: "Movimento", sensore_porta: "Porta", sensore_finestra: "Finestra", sensore_cancello: "Cancello", allarme_off: "Off", allarme_notte: "Notte", allarme_fuori: "Fuori", allarme_scattato: "Scattato", clima_off: "Spento", clima_cool: "Freddo", clima_heat: "Caldo", clima_dry: "Deumidifica", clima_fan: "Ventola", clima_auto: "Auto" };
+      scena_buongiorno: "Buongiorno", scena_cinema: "Cinema", scena_cena: "Cena", scena_notte: "Notte", scena_esco: "Esco", sensore_movimento: "Movimento", sensore_porta: "Porta", sensore_finestra: "Finestra", sensore_cancello: "Cancello", sensore_fumo: "Fumo", allarme_off: "Off", allarme_notte: "Notte", allarme_fuori: "Fuori", allarme_scattato: "Scattato", clima_off: "Spento", clima_cool: "Freddo", clima_heat: "Caldo", clima_dry: "Deumidifica", clima_fan: "Ventola", clima_auto: "Auto" };
     Object.keys(LIBNAMES).forEach(function (k) { LIBNAMES[k] = T(LIBNAMES[k]); });
     var OV = {};
     try { OV = JSON.parse(store("img") || "{}") || {}; } catch (e) { OV = {}; }
@@ -139,7 +142,7 @@
     };
     var ROOMS = [
       { n: T("Zona giorno"), ic: "mdi-sofa", c: "#8B5CF6", w: 3, l: ["salotto", "ingresso", "corridoio"], s: ["salotto", "ingresso", "corridoio"], o: ["ingresso", "balcone_salotto"], cv: ["tapparella_salotto"] },
-      { n: T("Cucina"), ic: "mdi-chef-hat", c: "#F59E0B", w: 3, l: ["cucina", "balcone"], s: ["cucina"], o: ["balcone_cucina"], cell: true },
+      { n: T("Cucina"), ic: "mdi-chef-hat", c: "#F59E0B", w: 3, l: ["cucina", "balcone"], s: ["cucina"], o: ["balcone_cucina"], sm: ["cucina"], cell: true },
       { n: T("Zona notte"), ic: "mdi-bed-king", c: "#3B82F6", w: 2, l: ["camera", "cameretta"], s: ["camera", "cameretta"], o: ["cameretta", "balcone_camera"], cv: ["tenda_camera"] },
       { n: T("Bagni"), ic: "mdi-shower-head", c: "#14B8A6", w: 2, l: ["bagno_piccolo", "bagno_doccia"], s: [], o: ["bagno"] },
       { n: T("Servizi"), ic: "mdi-washing-machine", c: "#22C55E", w: 2, l: ["lavanderia", "sgabuzzino"], s: ["lavanderia", "sgabuzzino"], o: ["lavanderia"] }
@@ -150,6 +153,8 @@
       cameretta: [T("Finestra cameretta"), "sensore_finestra", T("Aperta"), T("Chiusa")], balcone_camera: [T("Balcone camera"), "sensore_finestra", T("Aperto"), T("Chiuso")], bagno: [T("Finestra bagno"), "sensore_finestra", T("Aperta"), T("Chiusa")], lavanderia: [T("Finestra lavanderia"), "sensore_finestra", T("Aperta"), T("Chiusa")], cancello: [T("Serratura"), "sensore_cancello", T("Sbloccata"), T("Bloccata")] };
     /* 3.9.0 · tapparelle e tende: chiave → [nome, tipo (device_class o null)]; nell'anteprima due di esempio */
     var COVERS = { tapparella_salotto: [T("Tapparella salotto"), "shutter"], tenda_camera: [T("Tenda camera"), "curtain"] };
+    /* 3.10.0 · rilevatori di fumo, gas e monossido: chiave → { n: nome, own: nome scritto nella config, type, room } */
+    var SMOKES = { cucina: { n: T("Cucina"), own: false, type: "smoke", room: T("Cucina") } };
     var TLBL = {};
     Object.keys(LIGHTS).forEach(function (k) { TLBL[k] = LIGHTS[k][0]; });
     var OP = {}, OPNA = {}, motNa = 0;
@@ -192,7 +197,8 @@
       },
       climate: "climate.salotto",
       cameras: [],
-      covers: { tapparella_salotto: "cover.tapparella_salotto", tenda_camera: "cover.tenda_camera" }
+      covers: { tapparella_salotto: "cover.tapparella_salotto", tenda_camera: "cover.tenda_camera" },
+      smoke: { cucina: "binary_sensor.fumo_cucina" }
     };
     /* finestre illuminate dei mondi: ogni finestra (salotto, cucina, camera, cameretta, ingresso) segue una luce */
     var WINMAP = { salotto: "salotto", cucina: "cucina", camera: "camera", cameretta: "cameretta", ingresso: "ingresso" };
@@ -233,13 +239,13 @@
       gate: ["sensore_cancello", "Aperto", "Chiuso"], lock: ["sensore_cancello", "Sbloccata", "Bloccata"]
     };
     function roomsFromCfg() {
-      LIGHTS = {}; ROOMS = []; MOTION = []; OPENS = {}; TLBL = {}; COVERS = {};
-      ENT.lights = {}; ENT.motion = {}; ENT.opens = {}; ENT.temps = {}; ENT.covers = {}; state.lights = {};
+      LIGHTS = {}; ROOMS = []; MOTION = []; OPENS = {}; TLBL = {}; COVERS = {}; SMOKES = {};
+      ENT.lights = {}; ENT.motion = {}; ENT.opens = {}; ENT.temps = {}; ENT.covers = {}; ENT.smoke = {}; state.lights = {};
       CFG.rooms.forEach(function (r, i) {
         if (!r) return;
         var name = r.name || T("Stanza") + " " + (i + 1), rk = "r" + i;
         var rImg = libImg(r.image) || guessImg(name) || "luce_salotto";
-        var room = { n: name, ic: mdi(r.icon) || IMG_ICON[rImg] || "mdi-home", c: r.color || ROOM_COLORS[i % ROOM_COLORS.length], l: [], s: [], o: [], t: [], cv: [] };
+        var room = { n: name, ic: mdi(r.icon) || IMG_ICON[rImg] || "mdi-home", c: r.color || ROOM_COLORS[i % ROOM_COLORS.length], l: [], s: [], o: [], t: [], cv: [], sm: [] };
         arrIds(r.lights).forEach(function (x, j) {
           x = typeof x === "string" ? { entity: x } : x;
           if (!x || !x.entity) return;
@@ -265,6 +271,11 @@
           COVERS[k] = [x.name || niceName(x.entity) || name, x.type || null];
           ENT.covers[k] = x.entity; room.cv.push(k);
         });
+        /* rilevatori: smoke: [binary_sensor.x] oppure [{ entity: binary_sensor.x, name: "Caldaia", type: gas }] */
+        arrIds(r.smoke).forEach(function (x, j) {
+          x = typeof x === "string" ? { entity: x } : x;
+          if (x && x.entity) addSmoke(rk + "f" + j, x, room);
+        });
         var tmp = arrIds(r.temperature).map(function (x) { return typeof x === "string" ? x : x && x.entity; }).filter(Boolean);
         if (tmp.length) { ENT.temps[rk] = tmp; TLBL[rk] = name; room.t.push(rk); }
         room.w = room.l.length >= 3 ? 3 : 2;
@@ -273,6 +284,10 @@
       /* finestre dei mondi: la prima luce di ogni stanza, nell'ordine salotto, cucina, camera, cameretta, ingresso */
       var firsts = ROOMS.map(function (r) { return r.l[0]; }).filter(Boolean), all = Object.keys(LIGHTS);
       ["salotto", "cucina", "camera", "cameretta", "ingresso"].forEach(function (slot, i) { WINMAP[slot] = firsts[i] || all[i] || null; });
+    }
+    function addSmoke(k, x, room) {
+      SMOKES[k] = { n: x.name || niceName(x.entity) || room.n, own: !!x.name, type: x.type || null, room: room.n };
+      ENT.smoke[k] = x.entity; room.sm.push(k);
     }
     /* scene: scenes: [{ id: morning, name, lights: [light.x, ...], alarm: armed_night, entity: scene.x, show: false }] */
     function scenesFromCfg() {
@@ -338,6 +353,14 @@
       else ["lights", "motion", "opens", "temps", "covers"].forEach(function (g2) { if (e[g2]) Object.keys(e[g2]).forEach(function (k) { ENT[g2][k] = e[g2][k]; }); });
       /* disposizione predefinita dentro Home Assistant: le tapparelle di esempio compaiono solo se la config le indica (entities.covers) */
       if (LIVE && !CUSTOM && !e.covers) { COVERS = {}; ENT.covers = {}; ROOMS.forEach(function (r) { r.cv = []; }); }
+      /* lo stesso per i rilevatori di fumo: entities.smoke: { cucina: binary_sensor.x }, dove la chiave è una luce della stanza */
+      if (!CUSTOM && (LIVE || e.smoke)) {
+        SMOKES = {}; ENT.smoke = {}; ROOMS.forEach(function (r) { r.sm = []; });
+        Object.keys(e.smoke || {}).forEach(function (k) {
+          var x = typeof e.smoke[k] === "string" ? { entity: e.smoke[k] } : e.smoke[k];
+          if (x && x.entity) addSmoke(k, x, ROOMS.filter(function (r) { return r.l.indexOf(k) > -1; })[0] || ROOMS[0]);
+        });
+      }
       ["alarm", "weather", "power", "climate", "cameras"].forEach(function (k) { if (e[k] !== undefined) ENT[k] = e[k]; });
       /* nuove funzionalità: robot, giardino, meteo avanzato, clima stile, server e ups */
       /* più robot (aspirapolvere, lavapavimenti, tagliaerba): robot: [vacuum.a, lawn_mower.b]; quello mostrato si sceglie con la riga sopra la scheda */
@@ -439,6 +462,113 @@
       var o = OPENS[id];
       return '<span class="sens" data-op="' + id + '" data-img="' + o[1] + '" data-ov="op_' + id + '" data-label="' + esc(o[0]) + '" data-on="0"><span class="s-ph"><img class="s-img" alt="" draggable="false"></span><i class="mdi mdi-door-closed"></i>' + esc(o[0]) + PEN + "</span>";
     }
+    /* ------------------------------------------------------------------ 3.10.0 · rilevatori di fumo, gas e monossido
+       Una pastiglia nella stanza, un riquadro in Sicurezza e, quando uno scatta, un avviso rosso in cima a ogni pagina.
+       «Ho visto» toglie l'avviso ma pastiglia e riquadro restano rossi finché il rilevatore non torna a riposo; se poi ne scatta
+       un altro l'avviso ritorna. Chi non risponde è scritto com'è, mai «ok». */
+    var SMK = {
+      smoke: { ic: "mdi-smoke-detector-variant", icOn: "mdi-smoke-detector-variant-alert", n: T("Fumo"), ok: T("Nessun fumo"), on: T("Fumo rilevato"), help: T("Controlla subito. Se c'è un incendio, esci e chiama i soccorsi.") },
+      gas: { ic: "mdi-gas-cylinder", icOn: "mdi-alert-octagon", n: T("Gas"), ok: T("Nessuna fuga di gas"), on: T("Gas rilevato"), help: T("Non accendere luci né fiamme: apri le finestre, esci e chiama i soccorsi.") },
+      co: { ic: "mdi-molecule-co", icOn: "mdi-molecule-co", n: T("Monossido"), ok: T("Nessun monossido"), on: T("Monossido rilevato"), help: T("Esci subito all'aria aperta e chiama i soccorsi: il monossido non si vede e non ha odore.") }
+    };
+    var smSt = {}, smSeen = {};   /* chiave → "ok", "on", "lost" (era in allarme e non risponde più), "na" · avvisi già visti */
+    function smokeKeys() { return Object.keys(SMOKES).filter(function (k) { return !LIVE || ENT.smoke[k]; }); }
+    /* il tipo: scritto nella config, dalla classe dell'entità o, se manca, dal nome */
+    function smokeType(k) {
+      var o = SMOKES[k], t = String(o.type || "").toLowerCase(), s = sv(ENT.smoke[k]) || hsv0(ENT.smoke[k]), d = s && s.attributes ? s.attributes.device_class : "";
+      if (!t) t = d || o.n + " " + ENT.smoke[k];
+      if (/^(smoke|fumo)$/.test(t)) return "smoke";
+      if (/monoss|monox|(^|[^a-z0-9])co([^a-z0-9]|$)/i.test(t)) return "co";
+      return /(^|[^a-z])(gas|metano|gpl|lpg)([^a-z]|$)/i.test(t) ? "gas" : "smoke";
+    }
+    function smokeOn(k) { return smSt[k] === "on" || smSt[k] === "lost"; }
+    /* nella stanza basta «Fumo»; con due rilevatori dello stesso tipo nella stessa stanza serve il nome */
+    function smokeChipName(k, room) { var o = SMOKES[k], t = smokeType(k); return o.own || room.sm.filter(function (x) { return smokeType(x) === t; }).length > 1 ? o.n : SMK[t].n; }
+    /* in Sicurezza e nell'avviso si legge prima la stanza */
+    function smokeName(k) { var o = SMOKES[k]; return o.own || smokeKeys().filter(function (x) { return SMOKES[x].room === o.room; }).length > 1 ? o.n : o.room; }
+    function smokeText(k, short) {
+      var m = SMK[smokeType(k)], v = smSt[k];
+      if (short && smokeOn(k)) return T("in allarme");
+      if (v === "on") return m.on + "!";
+      if (v === "lost") return m.on + ", " + T("poi non ha più risposto");
+      return v === "na" ? T("Non disponibile") : short ? T("ok") : m.ok;
+    }
+    function smokeChip(k, room) {
+      if (LIVE && !ENT.smoke[k]) return "";
+      var n = smokeChipName(k, room), m = SMK[smokeType(k)];
+      return '<span class="sens smk" data-smoke="' + k + '" data-img="sensore_fumo" data-ov="sm_' + k + '" data-label="' + esc(m.n + " · " + smokeName(k)) + '" data-on="0"><span class="s-ph"><img class="s-img" alt="" draggable="false"></span><i class="mdi ' + m.ic + '"></i>' + esc(n) + ' <b class="sm-st">' + esc(T("ok")) + "</b>" + PEN + "</span>";
+    }
+    function onSmokeTap(k) { if (LIVE) { moreInfo(ENT.smoke[k]); return; } smSt[k] = smokeOn(k) ? "ok" : "on"; paintSmoke(); }
+    function buildSmoke() {
+      var box = $("#smoke-tiles"), ks = smokeKeys();
+      ks.forEach(function (k) {
+        var m = SMK[smokeType(k)], n = smokeName(k);
+        var b = el("button", "smk-tile smk", '<span class="s-ph"><img class="s-img" alt="" draggable="false"></span><span class="st-ico"><i class="mdi ' + m.ic + '"></i></span><span class="st-txt"><span class="st-name">' + esc(n) + '</span><span class="st-state">' + esc(m.ok) + "</span></span>" + PEN, { type: "button", "data-smoke": k, "data-img": "sensore_fumo", "data-ov": "sm_" + k, "data-label": m.n + " · " + n, "data-on": "0" });
+        b.addEventListener("click", function () { onSmokeTap(k); });
+        box.appendChild(b);
+      });
+      $("#smoke-panel").hidden = !ks.length;
+      $$(".sens.smk").forEach(function (c) { c.addEventListener("click", function () { onSmokeTap(c.dataset.smoke); }); c.style.cursor = "pointer"; });
+      $("#smoke-open").addEventListener("click", function () { closePop(); closeDrawer(); show("sic"); later(function () { $("#smoke-panel").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" }); }, 80); });
+      $("#smoke-ack").addEventListener("click", function () {
+        smokeKeys().filter(smokeOn).forEach(function (k) {
+          smSeen[k] = true;
+          if (!LIVE) later(function () { if (smSeen[k]) { smSt[k] = "ok"; paintSmoke(); } }, 6000);   /* nell'anteprima la prova finisce da sola */
+        });
+        paintSmoke();
+      });
+      paintSmoke();
+    }
+    function smokeFresh() { return smokeKeys().filter(function (k) { return smokeOn(k) && !smSeen[k]; }); }
+    function smokeTitle(ks) {
+      var t = ks.map(smokeType).filter(function (x, i, a) { return a.indexOf(x) === i; });
+      return t.length === 1 ? SMK[t[0]].on : T("Allarme fumo e gas");
+    }
+    function paintSmoke() {
+      var ks = smokeKeys(), on = ks.filter(smokeOn), na = ks.filter(function (k) { return smSt[k] === "na"; });
+      ks.forEach(function (k) {
+        var act = smokeOn(k), m = SMK[smokeType(k)];
+        if (!act) delete smSeen[k];
+        $$('[data-smoke="' + k + '"]').forEach(function (n) {
+          n.classList.toggle("smk-on", act); n.classList.toggle("smk-seen", act && !!smSeen[k]); n.classList.toggle("na", smSt[k] === "na");
+          n.dataset.on = act ? "1" : "0"; refreshImg(n);
+          setIco(n.querySelector(".st-ico i, :scope > i"), act ? m.icOn : m.ic);
+          setText($(".st-state", n), smokeText(k)); setText($(".sm-st", n), smokeText(k, true));
+        });
+      });
+      setText($("#smoke-sub"), on.length ? smokeTitle(on) + ": " + on.map(smokeName).join(", ")
+        : ks.length && na.length === ks.length ? T(ks.length === 1 ? "Il rilevatore non risponde: controllalo" : "Nessun rilevatore risponde: controllali")
+        : T("Nessun allarme") + (na.length ? " · " + T(na.length === 1 ? "{n} rilevatore non risponde" : "{n} rilevatori non rispondono", { n: na.length }) : ""));
+      $("#smoke-sub").classList.toggle("bad", !!(on.length || na.length));
+      var fresh = smokeFresh(), box = $("#smoke-alert");
+      if (fresh.length) {
+        var t = fresh.map(smokeType), same = t.every(function (x) { return x === t[0]; });
+        setText($("#smoke-title"), smokeTitle(fresh) + ": " + fresh.map(smokeName).join(", "));
+        setText($("#smoke-help"), same ? SMK[t[0]].help : T("Controlla subito. In caso di pericolo esci e chiama i soccorsi."));
+      }
+      box.hidden = !fresh.length;
+      alarmTone(); heroMotion();
+    }
+    function syncSmoke() {
+      smokeKeys().forEach(function (k) {
+        var s = sv(ENT.smoke[k]), v = s ? s.state : "";
+        /* chi ha dato l'allarme e poi non risponde più resta in allarme: lo chiude solo uno «spento» vero */
+        smSt[k] = v === "on" ? "on" : v === "off" ? "ok" : smokeOn(k) ? "lost" : "na";
+      });
+      paintSmoke();
+    }
+    /* la plancia diventa rossa se è scattata la centrale o se un rilevatore è in allarme e nessuno ha premuto «Ho visto» */
+    function alarmTone() { var t = smokeFresh().length ? "alarm" : (ALARM[state.alarm] || ALARM.disarmed).s; if (HOST.dataset.alarm !== t) HOST.dataset.alarm = t; }
+    /* la pastiglia del movimento nella testata: con un rilevatore in allarme non può dire «Casa tranquilla» */
+    var heroMot = "";
+    function heroMotion(txt) {
+      if (txt !== undefined) heroMot = txt;
+      var on = smokeKeys().filter(smokeOn);
+      setText($("#hero-motion"), on.length ? smokeTitle(on) + ": " + on.map(smokeName).join(", ") : heroMot || T("Casa tranquilla"));
+      setIco($("#hero-motion-ico"), on.length ? "mdi-smoke-detector-variant-alert" : "mdi-motion-sensor");
+      $("#hero-motion").parentNode.classList.toggle("bad", on.length > 0);
+    }
+
     /* ------------------------------------------------------------------ 3.9.0 · tapparelle e tende
        Una riga per tapparella dentro la sua stanza: icona, nome, stato («Aperta · 60%»), tasti su / stop / giù secondo
        quello che sa fare (supported_features: 1 apri, 2 chiudi, 8 ferma) e una barretta con la posizione se la conosce.
@@ -547,7 +677,7 @@
             '<span class="o-col" role="button" tabindex="0" hidden title="' + esc(T("Colori ed effetti")) + '" aria-label="' + esc(T("Colori ed effetti di {n}", { n: L[0] })) + '"><i class="mdi mdi-palette"></i></span>' +
             '<span class="o-txt"><span class="o-name">' + esc(L[0]) + '</span><span class="o-state">' + T("Spenta") + '</span></span>' + PEN + "</button>";
         });
-        var chips = r.s.filter(hasMotion).map(sensChip).join("") + (r.t || []).filter(hasTemp).map(tempChip).join("") + r.o.map(openChip).join("");
+        var chips = r.s.filter(hasMotion).map(sensChip).join("") + (r.t || []).filter(hasTemp).map(tempChip).join("") + r.o.map(openChip).join("") + (r.sm || []).map(function (k) { return smokeChip(k, r); }).join("");
         var body = orbs;
         if (r.cell) body += '<div class="sens-cell sensors">' + chips + "</div>"; else if (chips) body += '<div class="sensors strip">' + chips + "</div>";
         var covers = (r.cv || []).map(coverRow).join("");
@@ -704,6 +834,7 @@
       if (LIVE && !mt.children.length) mt.closest(".panel").hidden = true;
       if (LIVE && !ot.children.length) ot.closest(".panel").hidden = true;
       var g2 = mt.closest(".grid2"); if (g2 && LIVE && !mt.children.length && !ot.children.length) g2.hidden = true;
+      buildSmoke();
     }
 
     /* ------------------------------------------------------------------ render */
@@ -790,7 +921,7 @@
     function setAlarm(key, silent) {
       state.alarm = key;
       var a = ALARM[key] || ALARM.disarmed;
-      HOST.dataset.alarm = a.s;
+      alarmTone();
       $("#alarm").dataset.state = a.s;
       $("#alarm-title").textContent = a.t; $("#alarm-desc").textContent = a.d;
       var pressed = segKey(key);
@@ -930,9 +1061,9 @@
     function motion(key) {   // solo anteprima
       var label = motionLabel(key);
       setMotionUI(key, true, false);
-      $("#hero-motion").textContent = T("Movimento: {n}", { n: label });
+      heroMotion(T("Movimento: {n}", { n: label }));
       lastMotion = label; lastAt = Date.now();
-      later(function () { setMotionUI(key, false, false); $("#hero-motion").textContent = T("Casa tranquilla"); }, 3200);
+      later(function () { setMotionUI(key, false, false); heroMotion(""); }, 3200);
     }
     function motionLoop() { if (!running) return; motion(MOTION[Math.floor(Math.random() * MOTION.length)][0]); later(motionLoop, 5200 + Math.random() * 3800); }
     function setOpenUI(id, open, na) {
@@ -1095,6 +1226,7 @@
     /* i tasti dell'anteprima; dentro Home Assistant buildSeg() li rifà in base alla centrale */
     $$("#seg button").forEach(function (b) { b.addEventListener("click", function () { if (LIVE) armAlarm(b.dataset.mode); else setAlarm(b.dataset.mode); }); });
     $("#sim-alarm").addEventListener("click", function () { show("sic"); setAlarm("triggered", true); render(); toast(T("Allarme attivo!"), "mdi-alarm-light", "var(--danger)"); });
+    $("#sim-smoke").addEventListener("click", function () { var k = smokeKeys()[0]; if (!k) return; delete smSeen[k]; smSt[k] = "on"; paintSmoke(); });
     $("#alert-off").addEventListener("click", function () { if (LIVE) armAlarm("disarmed"); else setAlarm("disarmed"); });
     $("#code-cancel").addEventListener("click", closeCode);
     $("#code-ok").addEventListener("click", function () { var c = $("#code-in").value, cb = codeCb; closeCode(); if (cb && c) cb(c); });
@@ -1374,11 +1506,11 @@
     /* ------------------------------------------------------------------ stanze e dispositivi (vedi stanze-dispositivi.js)
        Solo dentro Home Assistant, con la pagina creata dall'integrazione (entry_id) e un utente amministratore. */
     var HE = null;
-    function homeEditable() { return LIVE && !!CFG.entry_id && !!g.AuroraHomeEditor && !!(HASS && HASS.user && HASS.user.is_admin); }
+    function homeEditable() { return LIVE && !!CFG.entry_id && !!HOMEED && !!(HASS && HASS.user && HASS.user.is_admin); }
     function openHome(tab) {
       if (!homeEditable()) return;
       closeDrawer(); closePop();
-      if (!HE) HE = g.AuroraHomeEditor({
+      if (!HE) HE = HOMEED({
         $: $, $$: $$, el: el, esc: esc, hydrate: hydrate, T: T, toast: toast, entryId: CFG.entry_id, hass: function () { return HASS; },
         images: Object.keys(IMG).filter(function (k) { return k.indexOf("luce_") === 0; }).map(function (k) { return k.slice(5); }),
         imageSrc: function (k) { return (IMG["luce_" + k] || IMG.luce_salotto).off; },
@@ -1402,6 +1534,7 @@
       Object.keys(ENT.opens).forEach(function (k) { ids.push(ENT.opens[k]); });
       Object.keys(ENT.temps).forEach(function (k) { arrIds(ENT.temps[k]).forEach(function (i) { ids.push(i); }); });
       Object.keys(ENT.covers || {}).forEach(function (k) { ids.push(ENT.covers[k]); });
+      smokeKeys().forEach(function (k) { ids.push(ENT.smoke[k]); });
       (ENT.cameras || []).forEach(function (c) {
         if (c.cam) ids.push(c.cam);
         var x = camExtras(c);
@@ -1410,6 +1543,7 @@
         if (x.battery) ids.push(x.battery);
       });
       Object.keys(ENT.energy).forEach(function (k) { var v = ENT.energy[k]; if (typeof v === 'string' && v.indexOf('.') > 0) ids.push(v); });
+      var tar = tariff(); if (tar && tar.entity) ids.push(tar.entity);
       ENT.energy.appliances.forEach(function (x) {
         ids.push(x.p);
         if (x.e) ids.push(x.e);
@@ -1419,7 +1553,7 @@
       if (ENT.garden && Array.isArray(ENT.garden.zones)) {
         ENT.garden.zones.forEach(function (z) {
           if (z.switch) ids.push(z.switch);
-          if (z.moisture) ids.push(z.moisture);
+          zoneMoists(z).forEach(function (m) { ids.push(m.entity); });
         });
       }
       if (ENT.weather_station) Object.keys(ENT.weather_station).forEach(function (k) { if (typeof ENT.weather_station[k] === "string") ids.push(ENT.weather_station[k]); });
@@ -1459,7 +1593,8 @@
       });
       motNa = mNa;
       syncCovers();
-      $("#hero-motion").textContent = act ? T("Movimento: {n}", { n: act }) : (mTot && mNa === mTot ? T("Sensori di movimento offline") : mNa ? T("Nessun movimento") + " · " + T(mNa === 1 ? "{n} sensore offline" : "{n} sensori offline", { n: mNa }) : T("Casa tranquilla"));
+      heroMotion(act ? T("Movimento: {n}", { n: act }) : (mTot && mNa === mTot ? T("Sensori di movimento offline") : mNa ? T("Nessun movimento") + " · " + T(mNa === 1 ? "{n} sensore offline" : "{n} sensori offline", { n: mNa }) : ""));
+      syncSmoke();
       if (newest) { lastMotion = newest.label; lastAt = newest.t.getTime(); lastMotionText(); } else $("#last-motion").textContent = mTot && mNa === mTot ? T("Nessun sensore di movimento risponde") : T("Nessun movimento recente");
       // aperture
       Object.keys(OPENS).forEach(function (id) {
@@ -1860,10 +1995,25 @@
     function gardenZones() {
       var zones = (CFG.garden && CFG.garden.zones) || [];
       if (!LIVE && !zones.length) zones = [
-        { name: T("Zona Prato"), switch: "demo_sw_prato", moisture: "demo_m_prato", moistDemo: 48 },
-        { name: T("Zona Siepe"), switch: "demo_sw_siepe", moisture: "demo_m_siepe", moistDemo: 26 }
+        { name: T("Zona Prato"), switch: "demo_sw_prato", moisture: [{ entity: "demo_m_prato", name: T("Vicino casa"), demo: 48 }, { entity: "demo_m_prato2", name: T("In fondo"), demo: 34 }] },
+        { name: T("Zona Siepe"), switch: "demo_sw_siepe", moisture: [{ entity: "demo_m_siepe", demo: 26 }] }
       ];
       return zones;
+    }
+    /* 3.10.0 · sensori di umidità della zona: uno (moisture: sensor.x) o più d'uno (moistures, come li scrive l'integrazione;
+       a mano anche moisture: [sensor.a, { entity: sensor.b, name: "Vicino casa" }]) */
+    function zoneMoists(z) {
+      return arrIds(arrIds(z.moistures).length ? z.moistures : z.moisture).map(function (x) { return typeof x === "string" ? { entity: x } : x; }).filter(function (x) { return x.entity; });
+    }
+    /* con un sensore solo la riga è quella di sempre; con più d'uno un titolo e una riga per sensore, che apre il suo grafico */
+    function moistHTML(z) {
+      var ms = zoneMoists(z), lbl = '<span class="gm-lbl"><i class="mdi mdi-water-percent"></i> ' + T("Umidità terreno") + "</span>";
+      if (!ms.length) return "";
+      function bar(m) { return '<div class="gm-bar"><i style="width:' + (m.demo || 0) + '%"></i></div><span class="gm-val g-moist-txt">' + (m.demo ? m.demo + " %" : "--") + "</span>"; }
+      if (ms.length === 1) return '<div class="g-footer"><div class="g-moisture">' + lbl + bar(ms[0]) + "</div></div>";
+      return '<div class="g-footer more"><div class="g-moist-top">' + lbl + "</div>" + ms.map(function (m, i) {
+        return '<button class="g-moisture" type="button" data-m="' + i + '"><span class="gm-name">' + esc(m.name || niceName(m.entity)) + "</span>" + bar(m) + "</button>";
+      }).join("") + "</div>";
     }
     function zoneOn(z) { var s = z.switch ? sv(z.switch) : null; return !!s && (s.state === "on" || s.state === "open" || s.state === "opening"); }
     function zoneCall(id, onOff) {
@@ -1940,11 +2090,7 @@
           '<div class="g-water-flow"><div class="flow-wave"></div></div>' +
           (id ? '<div class="g-timer"><div class="g-timer-top"><span><i class="mdi mdi-timer-outline"></i> ' + esc(T("Durata")) + '</span><b class="g-min">' + esc(T("{n} min", { n: min })) + '</b></div>' +
             '<input class="g-range" type="range" min="1" max="60" step="1" value="' + min + '" aria-label="' + esc(T("Durata dell'irrigazione in minuti")) + '"></div>' : "") +
-          (z.moisture ? '<div class="g-footer"><div class="g-moisture">' +
-              '<span class="gm-lbl"><i class="mdi mdi-water-percent"></i> ' + T("Umidità terreno") + '</span>' +
-              '<div class="gm-bar"><i style="width:' + (z.moistDemo || 0) + '%"></i></div>' +
-              '<span class="gm-val g-moist-txt">' + (z.moistDemo ? z.moistDemo + " %" : "--") + '</span>' +
-            '</div></div>' : "") +
+          moistHTML(z) +
         '</div>';
       }).join("");
       hydrate(grid);
@@ -1968,7 +2114,8 @@
           return;
         }
         if (e.target.closest(".g-timer")) return;
-        if (LIVE) moreInfo(z.moisture || z.switch);
+        var ms = zoneMoists(z), mr = e.target.closest(".g-moisture[data-m]");
+        if (LIVE) moreInfo(mr ? ms[+mr.dataset.m].entity : ms.length ? ms[0].entity : z.switch);
       });
       syncGarden();
     }
@@ -2005,14 +2152,16 @@
         var rg = $(".g-range", card); if (rg) rg.disabled = isOn;
         var stTxt = $(".g-status-txt", card), end = IRR.ends[z.switch];
         if (stTxt) stTxt.textContent = na ? (IRR.closing[z.switch] ? T("Non disponibile · da chiudere") : T("Non disponibile")) : !isOn ? T("Spento") : IRR.closing[z.switch] ? T("Chiusura in corso…") : end ? T("In irrigazione · {t}", { t: leftTxt(end) }) : T("In irrigazione");
-        if (z.moisture) {
-          var moistTxt = $(".g-moist-txt", card), bar = $(".gm-bar i", card), mv = NaN;
-          if (!LIVE) mv = z.moistDemo;
-          else { var mSt = sv(z.moisture); if (mSt && !isUnavail(mSt)) { mv = parseFloat(mSt.state); if (moistTxt) moistTxt.textContent = mSt.state + " " + (mSt.attributes.unit_of_measurement || "%"); } else if (moistTxt) moistTxt.textContent = "--"; }
+        zoneMoists(z).forEach(function (m, i) {
+          var row = $$(".g-moisture", card)[i]; if (!row) return;
+          var moistTxt = $(".g-moist-txt", row), bar = $(".gm-bar i", row), mv = NaN, mn = $(".gm-name", row);
+          if (mn && LIVE && !m.name) setText(mn, niceName(m.entity));
+          if (!LIVE) mv = m.demo;
+          else { var mSt = sv(m.entity); if (mSt && !isUnavail(mSt)) { mv = parseFloat(mSt.state); if (moistTxt) moistTxt.textContent = mSt.state + " " + (mSt.attributes.unit_of_measurement || "%"); } else if (moistTxt) moistTxt.textContent = "--"; }
           if (!LIVE && moistTxt) moistTxt.textContent = mv + " %";
           if (moistTxt) moistTxt.style.color = !isNaN(mv) && mv < 30 ? "var(--warn)" : "";
           if (bar) bar.style.width = (isNaN(mv) ? 0 : Math.max(0, Math.min(100, mv))) + "%";
-        }
+        });
       });
     }
 
@@ -2245,6 +2394,7 @@
       }
     }
 
+    var startView = null;   /* pagina da riaprire dopo un salvataggio che fa rinascere la scheda */
     function setHass(h) {
       var firstTime = !HASS;
       HASS = h;
@@ -2253,6 +2403,7 @@
       if (homeEditable() !== (HOST.dataset.homeedit === "1")) { if (homeEditable()) HOST.dataset.homeedit = "1"; else delete HOST.dataset.homeedit; }
       for (var i = 0; i < ids.length; i++) { var s = h.states[ids[i]]; if (tracked[ids[i]] !== s) { tracked[ids[i]] = s; dirty = true; } }
       if (dirty) syncLive(firstTime);
+      if (firstTime && startView) { show(startView); startView = null; }
       if (firstTime) buildCams();
       for (var j = 0; j < camTiles.length; j++) if (camTiles[j].liveEl) camTiles[j].liveEl.hass = h;
       if (hassWait.length && h.callWS) { var w = hassWait; hassWait = []; w.forEach(function (ok) { ok(h); }); }
@@ -2515,6 +2666,119 @@
       if (l > 0) return { v: l, src: "local" };
       return { v: 0, src: LIVE ? "none" : "demo" };
     }
+    /* ------------------------------------------------------------------ 3.10.0 · tariffa a fasce o prezzo da un sensore
+       I conti stanno in tariffe.js. Con la tariffa unica tariff() è null e ogni costo resta kWh × prezzo, come prima.
+       La scelta vive nell'integrazione, quindi vale su tutti i dispositivi, oppure nella scheda scritta a mano (entities.energy.tariff);
+       senza l'integrazione, o per chi non è amministratore, resta su questo dispositivo. */
+    var TOU = { key: "", at: 0, busy: false, none: false, days: null, months: {}, prices: {} };
+    function perK(p) { return fmtP(p) + " " + CUR + "/kWh"; }
+    function demoPrice(ts) { return .19 + .07 * Math.sin(new Date(ts).getHours() / 3.8); }
+    function tariff() {
+      var t = TF.from(ENT.energy.tariff), src = "ha";
+      if (!t) { src = "local"; try { t = TF.from(JSON.parse(store("tariff") || "null")); } catch (e) { t = null; } }
+      if (!t) return null;
+      t.src = src;
+      if (t.entity) { var s = sv(t.entity), v = LIVE ? enNum(t.entity) : demoPrice(Date.now()); t.now = v === null ? null : v * TF.unit(s && s.attributes.unit_of_measurement); }
+      else { t.i = TF.at(t, Date.now()); t.now = t.bands[t.i].p; }
+      return t;
+    }
+    /* consumi ora per ora di un periodo già sommati; null = non ancora letti o assenti */
+    function touP(p) {
+      if (!TOU.days || TOU.none) return null;
+      var n = new Date(), y = n.getFullYear(), m = n.getMonth(), o;
+      if (p === "today") return TOU.days[TF.dayKey(n)] || TF.bucket();
+      if (p === "yest") return TOU.days[TF.dayKey(new Date(y, m, n.getDate() - 1))] || null;
+      if (p === "month") return TOU.months[TF.monthKey(n)] || TF.bucket();
+      if (p === "lmonth") return TOU.months[TF.monthKey(new Date(y, m - 1, 1))] || null;
+      o = TF.bucket(); Object.keys(TOU.months).forEach(function (k) { if (k.slice(0, 5) === y + "-") TF.merge(o, TOU.months[k]); });
+      return o;
+    }
+    /* prezzo in un momento passato (fumetto del grafico) */
+    function priceAt(ts) {
+      var t = tariff(); if (!t) return EN.pEff;
+      if (t.bands) return t.bands[TF.at(t, ts)].p;
+      var h = TOU.prices[ts - ts % 3600e3]; return h === undefined ? t.now : h;
+    }
+    /* mesi finiti già sommati: non cambiano più, quindi si tengono sul dispositivo e si rileggono una volta alla settimana */
+    function touKept(key) {
+      var o = null; try { o = JSON.parse(store("tou") || "null"); } catch (e) {}
+      return o && o.key === key && o.m && Date.now() - o.at < 6048e5 ? o : { key: key, at: Date.now(), m: {} };
+    }
+    /* legge da Home Assistant i consumi ora per ora (e il prezzo registrato in ogni ora, se arriva da un sensore) */
+    function touLoad() {
+      var t = tariff(); if (!t) return;
+      if (!LIVE) { if (!TOU.days) { touDemo(); renderEnergy(); drawDays(); } return; }
+      if (!HASS || !HASS.callWS || TOU.busy) return;
+      var id = ENT.energy.energyTotal, key = id + "|" + (t.entity || "");
+      if (!id || !sv(id)) { if (!TOU.none) { TOU.none = true; renderEnergy(); } return; }
+      if (TOU.key === key && Date.now() - TOU.at < 300000) return;
+      if (TOU.key !== key) { TOU.days = null; TOU.months = {}; TOU.prices = {}; }
+      TOU.busy = true; TOU.key = key; TOU.at = Date.now();
+      var now = new Date(), kept = touKept(key), from = TF.since(now, kept.m), cur = TF.monthKey(now), last = TF.monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+      /* un'ora in più prima dell'inizio: serve la lettura da cui partire se la prima va corretta (goodChanges) */
+      HASS.callWS({ type: "recorder/statistics_during_period", start_time: new Date(from.getTime() - 3600e3).toISOString(), end_time: now.toISOString(), statistic_ids: t.entity ? [id, t.entity] : [id], period: "hour", types: ["change", "state", "mean"] }).then(function (r) {
+        var prices = {}, ps = sv(t.entity), f = TF.unit(ps && ps.attributes.unit_of_measurement);
+        if (t.entity) (r[t.entity] || []).forEach(function (x) { var v = x.mean !== null && x.mean !== undefined ? x.mean : x.state; if (v !== null && v !== undefined) prices[tms(x.start)] = v * f; });
+        var rows = goodChanges(r[id]).map(function (x) { return { start: tms(x.start), change: x.change }; }), sums = TF.tally(rows, from.getTime(), prices), months = {};
+        Object.keys(kept.m).forEach(function (k) { if (k.slice(0, 4) === cur.slice(0, 4) || k === last) months[k] = TF.unpack(kept.m[k]); else delete kept.m[k]; });
+        /* mesi letti per intero; quelli finiti si tengono da parte anche se vuoti (il contatore non c'era ancora) */
+        for (var d = new Date(from.getFullYear(), from.getMonth() + (from.getDate() > 1 ? 1 : 0), 1); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+          var k = TF.monthKey(d); months[k] = sums.months[k] || TF.bucket();
+          if (k !== cur && rows.length) kept.m[k] = TF.pack(months[k]);
+        }
+        if (rows.length) store("tou", JSON.stringify(kept));
+        TOU.none = !rows.length; TOU.days = sums.days; TOU.months = months; TOU.prices = prices; TOU.busy = false;
+        renderEnergy(); drawDays();
+      }).catch(function () { TOU.busy = false; TOU.at = Date.now() - 240000; if (!TOU.days) TOU.none = true; renderEnergy(); });
+    }
+    /* anteprima: gli stessi consumi di esempio, divisi con un profilo di giornata verosimile */
+    function touDemo() {
+      var n = new Date(), y = n.getFullYear(), m = n.getMonth(), part = function (v) { return { k: [v * .33, v * .26, v * .41], c: v * .2, e: 0 }; };
+      TOU.days = {}; TOU.months = {};
+      EN.days.forEach(function (x) {
+        var o = TOU.days[TF.dayKey(x.d)] = TF.bucket(), d0 = new Date(x.d.getFullYear(), x.d.getMonth(), x.d.getDate()).getTime();
+        for (var h = 0; h < 24; h++) { var ts = d0 + h * 3600e3; TF.put(o, ts, x.v / 24 * (h > 18 && h < 23 ? 2 : h > 11 && h < 15 ? 1.4 : h < 7 ? .5 : .86), demoPrice(ts)); }
+      });
+      TOU.months[TF.monthKey(n)] = part(71.4); TOU.months[TF.monthKey(new Date(y, m - 1, 1))] = part(211.3); TOU.months[y + "-00"] = part(2043.9 - 71.4 - (m ? 211.3 : 0));
+    }
+    /* quando cambia la fascia la pagina si aggiorna da sola */
+    function touTick() { var t = tariff(); if (t && t.bands && EN.band !== t.i) renderEnergy(); }
+    /* con che cosa sono stati disegnati i costi dei giorni: se cambia, si ridisegnano */
+    function enSig(t) { return t ? JSON.stringify([t.bands || [t.entity, t.now], TOU.at]) : EN.pEff; }
+    function bandHrs(id) { return { F1: T("lun-ven 8-19"), F2: T("lun-ven 7-8 e 19-23, sabato 7-23"), F3: T("lun-sab 23-7, domenica e festivi"), F23: T("lun-ven 19-8, sabato, domenica e festivi") }[id]; }
+    /* gli orari non si spezzano a fine riga */
+    function hrsHTML(id) { return esc(bandHrs(id)).replace(/\S+-\S+/g, '<span class="nw">$&</span>'); }
+    function untilTxt(ts) {
+      var d = new Date(ts), n = new Date(), days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5), h = { t: fmtHM(ts) };
+      if (days > 1) h.d = d.toLocaleDateString(LOC, { weekday: "long" });
+      return days < 1 ? T("Fino alle {t}", h) : days === 1 ? T("Fino a domani alle {t}", h) : T("Fino a {d} alle {t}", h);
+    }
+    function tarName(t) { return LIVE ? niceName(t.entity) : T("Prezzo dell'energia (esempio)"); }
+    function paintTariff(pb, t) {
+      var n = t.bands ? TF.next(t, Date.now()) : null;
+      pb.classList.toggle("unset", t.now === null);
+      setText($("#pb-main"), t.now === null ? T("Prezzo non disponibile") : t.bands ? T("Adesso {f}: {p}", { f: t.bands[t.i].id, p: perK(t.now) }) : T("Adesso {p}", { p: perK(t.now) }));
+      setText($("#pb-sub"), t.entity ? (t.now === null ? T("{n} non risponde: aspetto il prossimo prezzo", { n: tarName(t) }) : T("Prezzo letto da {n}", { n: tarName(t) }))
+        : n ? T("{u}, poi {f} a {p}", { u: untilTxt(n.at), f: t.bands[n.i].id, p: perK(t.bands[n.i].p) }) : "");
+      setText($("#pb-cta"), T("Modifica"));
+    }
+    /* scheda «Consumi per fascia»: c'è solo con una tariffa a fasce */
+    function renderBands(t) {
+      var box = $("#en-bands"); if (!box) return;
+      box.hidden = !(t && t.bands); if (box.hidden) return;
+      var o = touP(EN.bandPer), ks = o ? TF.split(t, o) : null, tot = o ? TF.total(o) : 0;
+      $$("#tb-per button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.p === EN.bandPer ? "true" : "false"); });
+      $("#tb-note").hidden = !TOU.none; $("#tb-bar").hidden = TOU.none;
+      patchHTML($("#tb-bar"), ks && tot > 0 ? t.bands.map(function (b, i) { return '<i style="--c:var(--tb' + b.c + ");flex-grow:" + (ks[i] / tot * 100).toFixed(2) + '" title="' + b.id + " · " + fmtKwh(ks[i]) + " kWh · " + Math.round(ks[i] / tot * 100) + '%"></i>'; }).join("") : "");
+      patchHTML($("#tb-rows"), t.bands.map(function (b, i) {
+        return '<div class="tb-row' + (i === t.i ? " now" : "") + '" style="--c:var(--tb' + b.c + ')"><span class="tb-n"><b>' + b.id + (i === t.i ? " <em>" + T("in corso") + "</em>" : "") + "</b><small>" + hrsHTML(b.id) + '</small></span><span class="tb-v"><b>' + (ks ? fmtKwh(ks[i]) : "—") + "<small>kWh</small></b><span>" +
+          (ks ? esc(fmtEur(ks[i] * b.p)) + (tot > 0 ? " · " + Math.round(ks[i] / tot * 100) + "%" : "") : "—") + "</span></span></div>";
+      }).join(""));
+    }
+    /* un giorno del grafico: costo, e la barra divisa per fascia (F1 in alto) */
+    function dayCost(t, x) { if (!x.v) return 0; var a = TF.avg(t, TOU.days ? TOU.days[TF.dayKey(x.d)] : null, t.now); return a === null ? null : x.v * a; }
+    function daySplit(t, x) { var o = TOU.days && TOU.days[TF.dayKey(x.d)]; return t && t.bands && o && TF.total(o) > 0 ? TF.split(t, o) : null; }
+
     /* kWh di oggi, ieri, mese e anno: dai sensori se ci sono, altrimenti dallo storico del contatore totale (energyTotal) */
     var KS = { at: 0, v: {} };
     function kpi(id, k) { var v = enNum(id); return v !== null ? v : (KS.v[k] !== undefined ? KS.v[k] : null); }
@@ -2596,6 +2860,16 @@
           }) };
         sc = { today: enNum(E.costToday), yest: enNum(E.costYesterday), month: enNum(E.costMonth), lmonth: enNum(E.costLastMonth), year: enNum(E.costYear) };
       }
+      /* tariffa a fasce o da un sensore: kWh del periodo × prezzo medio pagato nelle sue ore */
+      var t = m.tar = tariff();
+      if (t) {
+        m.price = priceInfo(); m.implied = null; m.pEff = t.now; m.src = "tariffa"; m.est = {};
+        [["today", "cToday"], ["yest", "cYest"], ["month", "cMonth"], ["lmonth", "cLmonth"], ["year", "cYear"]].forEach(function (x) {
+          var o = touP(x[0]), a = TF.avg(t, o, t.now);
+          m[x[1]] = m[x[0]] === null || a === null ? null : m[x[0]] * a; m.est[x[0]] = TF.guessed(t, o);
+        });
+        return m;
+      }
       var pi = priceInfo(), implied = null;
       var hasSens = [sc.today, sc.yest, sc.month, sc.lmonth, sc.year].some(function (x) { return x !== undefined && x !== null; });
       if (pi.v <= 0) {
@@ -2630,29 +2904,31 @@
       $("#en-title").textContent = lv[1];
       $("#en-sub").textContent = T("Misura generale della casa · limite di avviso {l}", { l: fmtW(m.limit).n + " " + fmtW(m.limit).u });
       var chips = "";
-      EN.pEff = m.pEff;
-      if (m.power !== null && !m.na) chips += '<span class="echip cost" title="' + T("Tocca per cambiare la tariffa") + '"><i class="mdi ' + CUR_ICON + '"></i>' + T("Costa adesso") + ' <b>' + fmtEur(m.power / 1000 * m.pEff) + "/h</b></span>";
+      EN.pEff = m.pEff; EN.band = m.tar && m.tar.bands ? m.tar.i : -1;
+      if (m.power !== null && !m.na) chips += '<span class="echip cost" title="' + T("Tocca per cambiare la tariffa") + '"><i class="mdi ' + CUR_ICON + '"></i>' + T("Costa adesso") + ' <b>' + (m.pEff === null ? "—" : esc(fmtEur(m.power / 1000 * m.pEff)) + "/h") + "</b></span>";
       if (m.base !== null) chips += '<span class="echip"><i class="mdi mdi-sleep"></i>' + T("Fondo") + ' <b>' + Math.round(m.base) + " W</b></span>";
       if (m.avg3 !== null) chips += '<span class="echip"><i class="mdi mdi-chart-bell-curve"></i>' + T("Media 3 h") + ' <b>' + Math.round(m.avg3) + " W</b></span>";
       if (m.volt !== null) chips += '<span class="echip"><i class="mdi mdi-sine-wave"></i>' + T("Tensione") + ' <b>' + fmtKwh(m.volt).replace(/[,.]0$/, "") + " V</b></span>";
       patchHTML($("#en-chips"), chips);
       // tariffa
       var pb = $("#en-price"), P = m.price;
-      if (pb) {
+      if (pb && m.tar) paintTariff(pb, m.tar);
+      else if (pb) {
         pb.classList.toggle("unset", P.v <= 0);
         $("#pb-main").textContent = P.v > 0 ? T("Tariffa {p}", { p: fmtP(P.v) + " " + CUR + "/kWh" }) : (m.src === "sensori" ? T("Tariffa non impostata") : T("Tariffa di esempio {p}", { p: fmtP(m.pEff) + " " + CUR + "/kWh" }));
         $("#pb-sub").textContent = P.src === "ha" ? T("Salvata in Home Assistant · ogni costo è kWh × tariffa") : P.src === "local" ? T("Salvata su questo dispositivo · ogni costo è kWh × tariffa")
           : m.src === "sensori" ? T("I costi arrivano dai tuoi sensori (≈ {p}). Imposta la tariffa della bolletta per i costi reali", { p: fmtP(m.pEff) + " " + CUR + "/kWh" }) : T("Imposta il prezzo della tua bolletta per vedere i costi reali");
         $("#pb-cta").textContent = P.v > 0 ? T("Modifica") : T("Imposta");
       }
-      if (EN.pDrawn !== EN.pEff && EN.days.length) drawDays();
+      if (EN.pDrawn !== enSig(m.tar) && EN.days.length) drawDays();
+      renderBands(m.tar);
       // KPI
       var dom = new Date(), dim = new Date(dom.getFullYear(), dom.getMonth() + 1, 0).getDate(), est = (m.month !== null && dom.getDate() > 0) ? m.month / dom.getDate() * dim : null;
       var kp = [
-        ["mdi-calendar-today", T("Oggi"), m.today, m.cToday, ""], ["mdi-calendar-arrow-left", T("Ieri"), m.yest, m.cYest, ""],
-        ["mdi-calendar-month", T("Questo mese"), m.month, m.cMonth, est !== null ? T("Stima fine mese ≈ {n} kWh", { n: Math.round(est) }) + (m.cMonth !== null ? " · " + fmtEur(m.cMonth / dom.getDate() * dim) : "") : ""],
-        ["mdi-calendar-month-outline", T("Mese scorso"), m.lmonth, m.cLmonth, ""], ["mdi-calendar-star", T("Quest'anno"), m.year, m.cYear, ""]];
-      var kh = kp.map(function (k) { return '<article class="card kpi' + (k[2] === null ? " na" : "") + '"><span class="k-l"><i class="mdi ' + k[0] + '"></i>' + k[1] + '</span><span class="k-v">' + fmtKwh(k[2]) + "<small>kWh</small></span><span class=\"k-c\">" + fmtEur(k[3]) + '</span><span class="k-s">' + (k[4] || "&nbsp;") + "</span></article>"; }).join("");
+        ["mdi-calendar-today", T("Oggi"), m.today, m.cToday, "", "today"], ["mdi-calendar-arrow-left", T("Ieri"), m.yest, m.cYest, "", "yest"],
+        ["mdi-calendar-month", T("Questo mese"), m.month, m.cMonth, est !== null ? T("Stima fine mese ≈ {n} kWh", { n: Math.round(est) }) + (m.cMonth !== null ? " · " + esc(fmtEur(m.cMonth / dom.getDate() * dim)) : "") : "", "month"],
+        ["mdi-calendar-month-outline", T("Mese scorso"), m.lmonth, m.cLmonth, "", "lmonth"], ["mdi-calendar-star", T("Quest'anno"), m.year, m.cYear, "", "year"]];
+      var kh = kp.map(function (k) { return '<article class="card kpi' + (k[2] === null ? " na" : "") + '"><span class="k-l"><i class="mdi ' + k[0] + '"></i>' + k[1] + '</span><span class="k-v">' + fmtKwh(k[2]) + "<small>kWh</small></span><span class=\"k-c\">" + (m.est && m.est[k[5]] && k[3] !== null ? "≈ " : "") + esc(fmtEur(k[3])) + '</span><span class="k-s">' + (k[4] || "&nbsp;") + "</span></article>"; }).join("");
       patchHTML($("#en-kpis"), kh);
       // elettrodomestici
       var apps = m.apps, sum = 0; apps.forEach(function (x) { if (x.w) sum += x.w; });
@@ -2711,28 +2987,100 @@
     function prMark() { var v = prNum("#pr-in"); $$("#pr-pre button").forEach(function (b) { b.setAttribute("aria-pressed", v !== null && Math.abs(+b.dataset.v - v) < 0.0005 ? "true" : "false"); }); }
     function prCalcOut() {
       var b = prNum("#pr-bill"), k = prNum("#pr-kwh"), o = $("#pr-calc-out");
-      if (b > 0 && k > 0) { var v = b / k; o.innerHTML = T("Costo reale:") + " <b>" + fmtP(v) + " " + CUR + "/kWh</b>"; var u = el("button", "linkb", T("Usa questo"), { type: "button" }); u.addEventListener("click", function () { prSet(v); }); o.appendChild(u); } else o.textContent = "";
+      if (b > 0 && k > 0) { var v = b / k; o.innerHTML = T("Costo reale:") + " <b>" + esc(perK(v)) + "</b>"; var u = el("button", "linkb", T("Usa questo"), { type: "button" }); u.addEventListener("click", function () { prSet(v); }); o.appendChild(u); } else o.textContent = "";
+    }
+    /* 3.10.0 · tipo di tariffa: "one" (unica), "f23" (due fasce), "f123" (tre fasce), "entity" (prezzo da un sensore).
+       Con la tariffa unica la finestra è quella di sempre, più un pulsante per passare alle altre */
+    var PR = { mode: "one", vals: {}, entity: null };
+    /* tariffa decisa altrove: in Home Assistant da un amministratore, o scritta nella configurazione della scheda */
+    function tariffLock() {
+      var t = tariff();
+      if (!t || t.src !== "ha" || tariffInHA()) return "";
+      return CFG.entry_id ? T("La tariffa è salvata in Home Assistant: per cambiarla serve un utente amministratore.") : T("La tariffa è scritta nella configurazione della scheda: si cambia lì.");
+    }
+    function tariffInHA() { return LIVE && !!CFG.entry_id && !!(HASS && HASS.callWS && HASS.user && HASS.user.is_admin); }
+    function prMode(mode) {
+      PR.mode = mode;
+      $("#pr-mode").hidden = !PR.more; $("#pr-more").hidden = PR.more;
+      $$("#pr-mode button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.m === mode ? "true" : "false"); });
+      $("#pr-one").hidden = mode !== "one"; $("#pr-entity").hidden = mode !== "entity"; $("#pr-bands").hidden = mode === "one" || mode === "entity";
+      if (mode === "entity") prEntities(); else if (mode !== "one") prBands();
+      $("#pr-where").textContent = tariffLock() || (mode === "one" ? PR.where : tariffInHA() ? T("Viene salvata in Home Assistant: vale su tutti i tuoi dispositivi.") : LIVE ? T("Resta salvata su questo dispositivo.") : T("Anteprima: la tariffa resta salvata solo in questo browser."));
+    }
+    function prKeys() { return PR.mode === "f23" ? ["f1", "f23"] : ["f1", "f2", "f3"]; }
+    function prBands() {
+      $("#pr-bands").innerHTML = prKeys().map(function (k) {
+        var id = k.toUpperCase();
+        return '<label class="pr-b" style="--c:var(--tb' + (k === "f23" ? 3 : k.charAt(1)) + ')"><span class="tb-n"><b>' + id + "</b><small>" + hrsHTML(id) + '</small></span><span class="pr-bi"><input type="number" inputmode="decimal" step="0.001" min="0" max="5" data-b="' + k + '" value="' + esc(PR.vals[k] || "") + '" placeholder="0" aria-label="' + esc(T("Prezzo di un kWh in {f}", { f: id })) + '"> ' + esc(CUR) + " / kWh</span></label>";
+      }).join("") + '<p class="note-sm">' + esc(T("Scrivi quanto ti costa in tutto un kWh in ogni fascia: il prezzo dell'energia in bolletta più trasporto, oneri e imposte. Le ore delle fasce le fissa l'ARERA e sono uguali per tutti i contratti.")) + "</p>";
+    }
+    /* sensori che danno un prezzo al kWh (€/kWh, ct/kWh, €/MWh…); quello già scelto c'è sempre, anche se l'unità è un'altra */
+    function priceEntities() {
+      if (!LIVE) return [{ id: "sensor.prezzo_energia", n: tarName({}), v: demoPrice(Date.now()) }];
+      var ids = Object.keys(HASS ? HASS.states : {}).filter(function (id) { return id === PR.entity || (/^(sensor|number|input_number)\./.test(id) && id !== ENT.energy.price && TF.isPrice(HASS.states[id].attributes.unit_of_measurement)); });
+      return ids.map(function (id) { var v = enNum(id); return { id: id, n: niceName(id), v: v === null ? null : v * TF.unit(HASS.states[id].attributes.unit_of_measurement) }; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+    }
+    function prEntities() {
+      var a = priceEntities();
+      $("#pr-entity").innerHTML = '<p class="note-sm">' + esc(a.length ? T("Scegli il sensore che dice quanto costa un kWh adesso: i costi lo seguono ora per ora.") : T("Non trovo sensori con un prezzo al kWh. Servono in €/kWh, centesimi/kWh o €/MWh, come quelli delle integrazioni con i prezzi dell'energia.")) + "</p>" +
+        (a.length ? '<div class="pr-ents">' + a.map(function (x) {
+          return '<button class="pr-e" type="button" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === PR.entity) + '"><span><b>' + esc(x.n) + "</b><small>" + esc(x.id) + "</small></span><em>" + (x.v === null ? "—" : esc(perK(x.v))) + "</em></button>";
+        }).join("") + '</div><p class="note-sm">' + esc(T("Per le ore passate vale il prezzo registrato da Home Assistant. Dove non c'è, il costo è una stima (≈) con il prezzo di adesso.")) + "</p>" : "");
+    }
+    function prFocus() {
+      later(function () { var i = PR.mode === "one" ? $("#pr-in") : $("#pr-bands input"); if (i && PR.mode !== "entity") { i.focus(); i.select(); } }, 220);
+    }
+    /* salva la tariffa a fasce o da un sensore (t = null: si torna alla tariffa unica) */
+    function tariffSend(t) {
+      if (!tariffInHA()) { store("tariff", t ? JSON.stringify(t) : ""); return Promise.resolve(false); }
+      return HASS.callWS({ type: "aurora_glass/tariff/save", entry_id: CFG.entry_id, tariff: t }).then(function () {
+        /* Home Assistant registra di nuovo la pagina e la scheda rinasce: riapre questa pagina e lo dice (vedi savedTar) */
+        store("tariff", ""); store("saved", String(Date.now())); store("saved_what", "tariff"); ENT.energy.tariff = t; return true;
+      });
+    }
+    function saveTariff() {
+      var t = {}, bad = false;
+      if (PR.mode === "entity") {
+        if (!PR.entity) { toast(T("Scegli il sensore del prezzo"), "mdi-alert-circle", "var(--warn)"); return; }
+        t.entity = PR.entity;
+      } else {
+        prKeys().forEach(function (k) { var v = parseFloat(String(PR.vals[k] || "").replace(",", ".")); if (!(v >= 0.001 && v <= 5)) bad = true; t[k] = Math.round(v * 10000) / 10000; });
+        if (bad) { toast(T("Scrivi un prezzo per ogni fascia, tra {a} e {b}", { a: fmtP(0.001), b: "5 " + CUR + "/kWh" }), "mdi-alert-circle", "var(--warn)"); return; }
+      }
+      $("#pr-ok").disabled = true;
+      tariffSend(t).then(function (ha) { prDone(ha ? T("Tariffa salvata in Home Assistant") : T("Tariffa salvata su questo dispositivo")); touLoad(); })
+        .catch(function (e) { $("#pr-ok").disabled = false; toast(T("Non riuscito: {e}", { e: (e && e.message) || T("errore di Home Assistant") }), "mdi-alert-circle", "var(--warn)"); });
+    }
+    function prSave() {
+      var lock = tariffLock();
+      if (lock) toast(lock, "mdi-alert-circle", "var(--warn)"); else if (PR.mode === "one") savePrice(); else saveTariff();
     }
     function openPrice() {
-      var m = enModel(), cur = m.price.v > 0 ? m.price.v : m.pEff, box = $("#pricebox");
+      var m = enModel(), cur = m.price.v > 0 ? m.price.v : (m.tar ? ENT.energy.priceDefault : m.pEff), box = $("#pricebox");
       prSet(cur);
       var pre = $("#pr-pre"); pre.innerHTML = "";
       [0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50].forEach(function (v) { var b = el("button", "", fmtP(v).slice(0, 4), { type: "button", "data-v": v }); b.addEventListener("click", function () { prSet(v); }); pre.appendChild(b); });
       prMark();
       var h = $("#pr-hint");
       if (m.implied > 0 && m.price.v <= 0) {
-        h.hidden = false; h.innerHTML = T("I sensori che avevi già calcolano i costi a circa") + " <b>" + fmtP(m.implied) + " " + CUR + "/kWh</b>.";
+        h.hidden = false; h.innerHTML = T("I sensori che avevi già calcolano i costi a circa") + " <b>" + esc(perK(m.implied)) + "</b>.";
         var u = el("button", "linkb", T("Usa questo"), { type: "button" }); u.addEventListener("click", function () { prSet(m.implied); }); h.appendChild(u);
       } else h.hidden = true;
       $("#pr-bill").value = ""; $("#pr-kwh").value = ""; $("#pr-calc-out").textContent = ""; $("#pr-calc").open = false;
-      $("#pr-where").textContent = !LIVE ? T("Anteprima: la tariffa resta salvata solo in questo browser.")
+      PR.where = !LIVE ? T("Anteprima: la tariffa resta salvata solo in questo browser.")
         : sv(ENT.energy.price) ? T("Viene salvata in Home Assistant ({id}): vale su tutti i tuoi dispositivi.", { id: ENT.energy.price })
         : T("Al primo salvataggio creo in Home Assistant l'helper {id} (serve un utente amministratore); altrimenti resta su questo dispositivo.", { id: ENT.energy.price });
+      var t = m.tar; PR.more = !!t; PR.vals = {}; PR.entity = t && t.entity || null;
+      if (t && t.bands) t.bands.forEach(function (b) { PR.vals[b.id.toLowerCase()] = String(Math.round(b.p * 10000) / 10000); });
+      prMode(!t ? "one" : t.entity ? "entity" : t.bands.length < 3 ? "f23" : "f123");
       box.classList.add("open"); box.setAttribute("aria-hidden", "false");
-      later(function () { var i = $("#pr-in"); i.focus(); i.select(); }, 220);
+      prFocus();
     }
     function closePrice() { var box = $("#pricebox"); box.classList.remove("open"); box.setAttribute("aria-hidden", "true"); }
-    function prDone(msg) { $("#pr-ok").disabled = false; closePrice(); toast(msg, "mdi-cash-check", "var(--ok)"); renderEnergy(); drawDays(); }
+    function prDone(msg) { $("#pr-ok").disabled = false; closePrice(); toast(msg, "mdi-cash-check", "var(--ok)"); renderEnergy(); drawDays();
+      /* dalle fasce (o dal sensore) si torna alla tariffa unica appena salvata */
+      if (PR.mode === "one" && tariff()) tariffSend(null).then(function () { renderEnergy(); drawDays(); }).catch(function (e) { toast(T("Non riuscito: {e}", { e: (e && e.message) || T("errore di Home Assistant") }), "mdi-alert-circle", "var(--warn)"); });
+    }
     function savePrice() {
       var v = prNum("#pr-in");
       if (v === null || v < 0.001 || v > 5) { toast(T("Inserisci un prezzo tra {a} e {b}", { a: fmtP(0.001), b: "5 " + CUR + "/kWh" }), "mdi-alert-circle", "var(--warn)"); return; }
@@ -2752,11 +3100,21 @@
       $("#en-chips").addEventListener("click", function (e) { if (e.target.closest && e.target.closest(".echip.cost")) openPrice(); });
       $("#pr-close").addEventListener("click", closePrice); $("#pr-cancel").addEventListener("click", closePrice);
       $("#pricebox").addEventListener("click", function (e) { if (e.target === e.currentTarget) closePrice(); });
-      $("#pr-ok").addEventListener("click", savePrice);
+      $("#pr-ok").addEventListener("click", prSave);
+      $("#pr-more").addEventListener("click", function () { PR.more = true; prMode("f123"); prFocus(); });
+      $("#pr-mode").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-m]"); if (!b) return;
+        /* da tre a due fasce (e viceversa) i prezzi già scritti fanno da punto di partenza */
+        if (b.dataset.m === "f23" && !PR.vals.f23) PR.vals.f23 = PR.vals.f2 || PR.vals.f3; else if (b.dataset.m === "f123" && !PR.vals.f2 && !PR.vals.f3) PR.vals.f2 = PR.vals.f3 = PR.vals.f23;
+        prMode(b.dataset.m); prFocus();
+      });
+      $("#pr-bands").addEventListener("input", function (e) { if (e.target.dataset.b) PR.vals[e.target.dataset.b] = e.target.value; });
+      $("#pr-bands").addEventListener("keydown", function (e) { if (e.key === "Enter") prSave(); });
+      $("#pr-entity").addEventListener("click", function (e) { var b = e.target.closest("[data-id]"); if (b) { PR.entity = b.dataset.id; $$("#pr-entity .pr-e").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); } });
       $("#pr-minus").addEventListener("click", function () { prSet(Math.max(0.001, (prNum("#pr-in") || 0) - 0.005)); });
       $("#pr-plus").addEventListener("click", function () { prSet(Math.min(5, (prNum("#pr-in") || 0) + 0.005)); });
       $("#pr-in").addEventListener("input", prMark);
-      $("#pr-in").addEventListener("keydown", function (e) { if (e.key === "Enter") savePrice(); });
+      $("#pr-in").addEventListener("keydown", function (e) { if (e.key === "Enter") prSave(); });
       $("#pr-bill").addEventListener("input", prCalcOut); $("#pr-kwh").addEventListener("input", prCalcOut);
       $("#pricebox").addEventListener("keydown", function (e) { if (e.key === "Escape") closePrice(); });
     }
@@ -2832,19 +3190,31 @@
     }
     function drawDays() {
       var box = $("#en-days"), a = EN.days, sum = $("#en-days-sum"); if (!box) return;
-      EN.pDrawn = EN.pEff;
+      var tar = tariff(), cost = function (x) { return tar ? dayCost(tar, x) : x.v * EN.pEff; };
+      EN.pDrawn = enSig(tar);
       var eur = EN.dayUnit === "eur";
       $("#en-days-t").textContent = eur ? T("Costo giornaliero") : T("Consumo giornaliero");
       if (!a.length) { box.innerHTML = '<div class="en-empty" style="position:static;height:120px;display:grid">' + T("Storico non disponibile") + '</div>'; if (sum) patchHTML(sum, ""); return; }
-      var vals = a.map(function (x) { return eur ? x.v * EN.pEff : x.v; });
+      var vals = a.map(function (x) { return eur ? cost(x) : x.v; }), tc = 0;
       var mx = Math.max.apply(null, vals) || 1, today = new Date().toDateString(), wd = T.lang === "en" ? ["S", "M", "T", "W", "T", "F", "S"] : ["D", "L", "M", "M", "G", "V", "S"], tk = 0;
-      a.forEach(function (x) { tk += x.v; });
+      a.forEach(function (x) { tk += x.v; var c = cost(x); tc = c === null || tc === null ? null : tc + c; });
+      /* prezzo da un sensore senza storico: i costi di quei giorni sono una stima, e si vede */
+      var gs = function (x) { return tar && TF.guessed(tar, TOU.days && TOU.days[TF.dayKey(x.d)]) ? "≈ " : ""; }, ga = a.some(gs) ? "≈ " : "";
+      var td = !tar ? tk / a.length * EN.pEff : tc === null ? null : tc / a.length;
+      if (!tar) tc = tk * EN.pEff;
       box.innerHTML = a.map(function (x, i) {
-        return '<div class="day' + (x.d.toDateString() === today ? " today" : "") + '" title="' + x.d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }) + " · " + fmtKwh(x.v) + " kWh · " + fmtEur(x.v * EN.pEff) + '"><span class="d-v">' + (eur ? Number(vals[i]).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtKwh(vals[i])) + '</span><span class="bar2" style="height:' + Math.max(3, vals[i] / mx * 100) + '%"></span><span class="d-l">' + wd[x.d.getDay()] + x.d.getDate() + "</span></div>";
+        var sp = daySplit(tar, x), segs = "", tip = "";
+        /* le quote sono in centesimi: con flex-grow sotto 1 la barra di oggi, ancora corta, non si riempirebbe */
+        if (sp) {
+          var part = tar.bands.map(function (b, j) { return eur ? sp[j] * b.p : sp[j]; }), whole = part.reduce(function (s, v) { return s + v; }, 0);
+          tar.bands.forEach(function (b, j) { if (sp[j] > 0) segs += '<i style="--c:var(--tb' + b.c + ");flex-grow:" + (part[j] / whole * 100).toFixed(2) + '"></i>'; tip += " · " + b.id + " " + fmtKwh(sp[j]); });
+        }
+        return '<div class="day' + (x.d.toDateString() === today ? " today" : "") + '" title="' + x.d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }) + " · " + fmtKwh(x.v) + " kWh · " + gs(x) + esc(fmtEur(cost(x))) + tip + '"><span class="d-v">' + (eur && vals[i] === null ? "—" : eur ? Number(vals[i]).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtKwh(vals[i])) + '</span><span class="bar2' + (sp ? " tb" : "") + '" style="height:' + Math.max(3, vals[i] / mx * 100) + '%">' + segs + '</span><span class="d-l">' + wd[x.d.getDay()] + x.d.getDate() + "</span></div>";
       }).join("");
-      if (sum) patchHTML(sum, '<span class="echip"><i class="mdi mdi-sigma"></i>' + T("Totale") + ' <b>' + fmtKwh(tk) + ' kWh</b> · <b>' + fmtEur(tk * EN.pEff) + '</b></span><span class="echip"><i class="mdi mdi-chart-line"></i>' + T("Media al giorno") + ' <b>' + fmtKwh(tk / a.length) + ' kWh</b> · <b>' + fmtEur(tk / a.length * EN.pEff) + '</b></span><span class="echip"><i class="mdi mdi-information-outline"></i>' + T("Calcolato con {p}", { p: fmtP(EN.pEff) + " " + CUR + "/kWh" }) + '</span>');
+      if (sum) patchHTML(sum, '<span class="echip"><i class="mdi mdi-sigma"></i>' + T("Totale") + ' <b>' + fmtKwh(tk) + ' kWh</b> · <b>' + (tc === null ? "" : ga) + esc(fmtEur(tc)) + '</b></span><span class="echip"><i class="mdi mdi-chart-line"></i>' + T("Media al giorno") + ' <b>' + fmtKwh(tk / a.length) + ' kWh</b> · <b>' + (td === null ? "" : ga) + esc(fmtEur(td)) + '</b></span>' + (!tar ? '<span class="echip"><i class="mdi mdi-information-outline"></i>' + T("Calcolato con {p}", { p: esc(perK(EN.pEff)) }) + '</span>'
+        : tar.bands ? tar.bands.map(function (b) { return '<span class="echip tb-key" style="--c:var(--tb' + b.c + ')">' + b.id + " <b>" + esc(perK(b.p)) + "</b></span>"; }).join("") : ""));
     }
-    function enEnter() { renderEnergy(); enLoad(true); daysLoad(); kpiStats(); }
+    function enEnter() { renderEnergy(); enLoad(true); daysLoad(); kpiStats(); touLoad(); }
     function buildEnergy() {
       if (!$("#en-hero")) return;
       $$("#en-range button").forEach(function (b) { b.addEventListener("click", function () { EN.range = b.dataset.r; $$("#en-range button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); enLoad(true); }); });
@@ -2854,7 +3224,7 @@
         EN.geo.data.forEach(function (d) { var dd = Math.abs(d.t - t2); if (dd < bd) { bd = dd; best = d; } });
         if (!best) return; var w = fmtW(best.v), cur = $("#en-cur"), px = EN.geo.xs(best.t);
         cur.style.display = ""; cur.setAttribute("x1", px); cur.setAttribute("x2", px);
-        tip.hidden = false; tip.style.left = Math.min(Math.max(px / EN.geo.W * r.width, 40), r.width - 40) + "px"; tip.textContent = fmtHM(best.t) + " · " + w.n + " " + w.u + (EN.pEff > 0 ? " · " + fmtEur(best.v / 1000 * EN.pEff) + "/h" : "");
+        tip.hidden = false; tip.style.left = Math.min(Math.max(px / EN.geo.W * r.width, 40), r.width - 40) + "px"; var pAt = priceAt(best.t); tip.textContent = fmtHM(best.t) + " · " + w.n + " " + w.u + (pAt > 0 ? " · " + fmtEur(best.v / 1000 * pAt) + "/h" : "");
       }
       plot.addEventListener("pointermove", move); plot.addEventListener("pointerdown", move);
       plot.addEventListener("pointerleave", function () { tip.hidden = true; var c = $("#en-cur"); if (c) c.style.display = "none"; });
@@ -2864,6 +3234,8 @@
         b.setAttribute("aria-pressed", b.dataset.u === EN.dayUnit ? "true" : "false");
         b.addEventListener("click", function () { EN.dayUnit = b.dataset.u; store("dayunit", EN.dayUnit); $$("#en-dunit button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); drawDays(); });
       });
+      EN.bandPer = /^(today|month|lmonth|year)$/.test(store("bandper") || "") ? store("bandper") : "month";
+      $$("#tb-per button").forEach(function (b) { b.addEventListener("click", function () { EN.bandPer = b.dataset.p; store("bandper", EN.bandPer); renderEnergy(); }); });
       buildPrice();
       renderEnergy();
     }
@@ -2872,7 +3244,7 @@
     var ro = null;
     function start() {
       if (running) return; running = true;
-      every(function () { if (!LIVE) { chipPower(demoPower()); if (!$("#view-en").hidden) renderEnergy(); } else { livePoll(); if (!$("#view-en").hidden) { enLoad(false); kpiStats(); } } enAge(); tickClock(); lastMotionText(); camsTick(); var d = new Date(), ts = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); $$("[data-stamp]").forEach(function (n) { n.textContent = ts; }); }, 1000);
+      every(function () { if (!LIVE) { chipPower(demoPower()); if (!$("#view-en").hidden) renderEnergy(); } else { livePoll(); if (!$("#view-en").hidden) { enLoad(false); kpiStats(); touLoad(); touTick(); } } enAge(); tickClock(); lastMotionText(); camsTick(); var d = new Date(), ts = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); $$("[data-stamp]").forEach(function (n) { n.textContent = ts; }); }, 1000);
       every(tickDate, 60000);
       every(gardenTick, 1000);
       every(function () { if (stOpen === "motion") renderPop(false); }, 5000);
@@ -3017,8 +3389,14 @@
     start();
     later(function () { Object.keys(IMG).forEach(function (k) { var it = IMG[k]; [it.on, it.src].forEach(function (u) { if (u) { var i = new Image(); i.src = u; } }); }); }, 1200);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(movePill);
-    var savedAt = +store("saved") || 0;
-    if (LIVE && savedAt) { store("saved", "0"); if (Date.now() - savedAt < 20000) later(function () { toast(T("Stanze e dispositivi salvati"), "mdi-content-save-check", "var(--ok)"); }, 600); }
+    var savedAt = +store("saved") || 0, savedTar = store("saved_what") === "tariff";
+    if (LIVE && savedAt) {
+      store("saved", "0"); store("saved_what", "");
+      if (Date.now() - savedAt < 20000) {
+        if (savedTar) startView = "en";
+        later(function () { toast(savedTar ? T("Tariffa salvata in Home Assistant") : T("Stanze e dispositivi salvati"), savedTar ? "mdi-cash-check" : "mdi-content-save-check", "var(--ok)"); }, 600);
+      }
+    }
     if (g.AuroraPacks) PK = g.AuroraPacks.attach({ version: VERSION, root: ROOT, embedded: EMB, makeApi: packApi, hass: function () { return HASS; } });
 
     return { clima: clima, state: state, S: S, setHass: setHass, start: start, stop: stop, destroy: destroy, setWorld: setWorld, applyHour: applyHour, openDrawer: openDrawer, setEdit: setEdit, fxHero: fxHero, setAlarm: setAlarm, show: show, openPrice: openPrice, ENT: ENT, runScene: function (id) { var sc = SCENES.filter(function (x) { return x.id === id; })[0]; runScene(sc, $('[data-scene="' + id + '"]')); } };

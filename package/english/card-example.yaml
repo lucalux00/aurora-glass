@@ -38,6 +38,11 @@ rooms:
     temperature: sensor.living_room_temperature
   - name: Kitchen
     lights: [light.kitchen, light.kitchen_island]
+    smoke:                          # smoke, gas and carbon monoxide detectors (home-made ESP32 ones too):
+      - binary_sensor.kitchen_smoke # when one goes off, a red warning on every page
+      - entity: binary_sensor.kitchen_mq2
+        name: Kitchen gas
+        type: gas                   # smoke, gas, carbon_monoxide (worked out if left out)
   - name: Bedroom
     lights: [light.bedroom]
     temperature: sensor.bedroom_temperature
@@ -69,7 +74,10 @@ garden:
       moisture: sensor.lawn_soil_moisture
     - name: Hedge
       switch: switch.hedge_irrigation
-      moisture: sensor.hedge_soil_moisture
+      moisture:                     # several sensors in the same zone
+        - sensor.hedge_moisture_north
+        - entity: sensor.hedge_moisture_south
+          name: By the gate         # optional
 
 # --- LIT WINDOWS in the Little house, City, Mountains and Christmas worlds: which light
 #     turns each one on. Left out: the first light of each room.
@@ -144,7 +152,12 @@ entities:
     lastMonth: sensor.aurora_energy_last_month
     year: sensor.aurora_energy_year
     voltage: sensor.house_voltage         # V (optional)
-    price: input_number.energy_price      # price per kWh
+    price: input_number.energy_price      # price per kWh (single rate)
+    # Time-of-use or variable rate: instead of the single price write ONE of these three lines.
+    # tariff: { entity: sensor.energy_price }   # a sensor gives the current price (€/kWh, ct/kWh, €/MWh)
+    # Italian bands (ARERA): F1 Mon-Fri 8-19 · F2 Mon-Fri 7-8 and 19-23, Sat 7-23 · F3 nights, Sundays, holidays · F23 = F2 and F3
+    # tariff: { f1: 0.29, f23: 0.26 }           # two bands, prices per kWh
+    # tariff: { f1: 0.29, f2: 0.27, f3: 0.24 }  # three bands
     priceDefault: 0.30                    # example price until you set yours
     limitDefault: 3000                    # W: full scale of the gauge
     liveRefresh: 3                        # seconds

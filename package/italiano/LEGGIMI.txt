@@ -31,8 +31,8 @@ Dopo il riavvio:
        - il nome della plancia, l'icona e la lingua (automatica, italiano, inglese)
        - le stanze: propone le aree di Home Assistant che hanno delle luci. Per ogni
          stanza scrivi il nome che vuoi vedere e controlli luci, sensori di movimento,
-         porte e finestre e temperatura (sono gia' compilati: devi solo togliere o
-         aggiungere). Puoi aggiungere stanze senza area.
+         porte e finestre, rilevatori di fumo e gas e temperatura (sono gia' compilati:
+         devi solo togliere o aggiungere). Puoi aggiungere stanze senza area.
        - le luci senza stanza: luci e rele' (Shelly, Sonoff...) che non sono in nessuna
          area, tutte in una schermata e gia' messe in una stanza in base al nome
          ("Lampadario cucina" -> Cucina). Controlli e sistemi: fatto, anche con 10 stanze.
@@ -65,7 +65,8 @@ METODO B - A MANO CON YAML
   6) ENERGIA (facoltativo): indica il sensore di potenza (W) e il contatore di energia
      totale (kWh). I kWh di oggi, ieri, mese e anno vengono calcolati dallo storico di
      Home Assistant; se preferisci dei contatori veri usa aurora-energia.yaml.
-     Nella vista Energia tocca la barra "Tariffa" e scrivi quanto paghi un kWh.
+     Nella vista Energia tocca la barra "Tariffa" e scrivi quanto paghi un kWh. Con una
+     tariffa a fasce (F1, F2, F3) o variabile usa la riga  tariff:  di scheda-esempio.yaml.
 
 
 SE QUALCOSA NON VA
@@ -74,6 +75,16 @@ SE QUALCOSA NON VA
  - Luci grigie: l'entita' non esiste o il dispositivo e' offline.
  - La voce non compare dopo la procedura: ricarica la pagina (Ctrl+F5).
  - Costi a zero: tocca la barra Tariffa.
+ - Tariffa a fasce (metodo A): tocca la barra Tariffa -> "Ho una tariffa a fasce o
+   variabile". Serve un utente amministratore.
+ - Un sensore fatto con ESP32 non viene proposto: in ESPHome aggiungi device_class
+   (smoke, gas, carbon_monoxide, motion, occupancy, presence, door, window). Senza, lo
+   scegli a mano da Stanze e dispositivi, sotto "Sensori senza tipo".
+
+FUMO E GAS
+ L'avviso rosso si vede solo sulla plancia aperta. Non sostituisce un rilevatore
+ certificato con la sirena; per una notifica sul telefono crea un'automazione in
+ Home Assistant.
 
 PRIVACY
  Funziona tutta in locale. L'unica richiesta esterna sono i font Google (Manrope, Sora).

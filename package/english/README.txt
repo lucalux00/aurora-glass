@@ -31,7 +31,8 @@ After the restart:
        - the dashboard name, icon and language (automatic, English, Italian)
        - your rooms: it suggests the Home Assistant areas that have lights. For each
          room type the name you want to see and check lights, motion sensors, doors and
-         windows and temperature (already filled in: you only remove or add).
+         windows, smoke and gas detectors and temperature (already filled in: you only
+         remove or add).
          You can also add rooms that have no area.
        - lights without a room: lights and relays (Shelly, Sonoff...) that are in no
          area, all on one screen and already placed in a room from their names
@@ -64,7 +65,8 @@ METHOD B - BY HAND WITH YAML
   6) ENERGY (optional): set your power sensor (W) and total energy meter (kWh).
      Today, yesterday, month and year kWh are worked out from Home Assistant's history;
      if you prefer real meters use aurora-energy.yaml.
-     In the Energy view tap the "Tariff" bar and enter what you pay per kWh.
+     In the Energy view tap the "Tariff" bar and enter what you pay per kWh. With a
+     time-of-use or variable rate use the  tariff:  line in card-example.yaml.
 
 
 TROUBLESHOOTING
@@ -73,6 +75,16 @@ TROUBLESHOOTING
  - Grey lights: the entity doesn't exist or the device is offline.
  - No sidebar entry after the wizard: reload the page (Ctrl+F5).
  - Costs at zero: tap the Tariff bar.
+ - Time-of-use rate (method A): tap the Tariff bar -> "I have a time-of-use or variable
+   rate". It needs an administrator.
+ - An ESP32 sensor is not suggested: add device_class in ESPHome (smoke, gas,
+   carbon_monoxide, motion, occupancy, presence, door, window). Without it, pick the
+   sensor yourself in Rooms and devices, under "Sensors without a type".
+
+SMOKE AND GAS
+ The red warning is only on the open dashboard. It does not replace a certified
+ detector with its own siren; for a notification on your phone create an automation in
+ Home Assistant.
 
 PRIVACY
  Everything runs locally. The only external request is Google Fonts (Manrope, Sora).
