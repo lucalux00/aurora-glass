@@ -175,6 +175,13 @@ const OSTILE = `(async () => { ${KIT}
   return o;
 })()`;
 
+/* 3.10.1 · un pacchetto arrivato dopo la plancia, che si registra in cima al file e si prepara sotto (come Cornice): deve partire, una volta sola */
+const TARDI = `(async () => {
+  const s = document.createElement('script');
+  s.textContent = "(window.AuroraGlassPacks = window.AuroraGlassPacks || []).push({ id: 'prova', name: 'Prova', version: '1.0.0', glass: '3.3.0', mount: function () { window.PARTITO = (window.PARTITO || 0) + PRONTO.uno; return {}; } }); var PRONTO = { uno: 1 };";
+  document.head.appendChild(s); await new Promise((r) => setTimeout(r, 200)); return window.PARTITO || 0;
+})()`;
+
 /* anteprima del sito: le due tapparelle di esempio si muovono davvero, l'allarme fumo di prova parte e si ferma, le fasce si provano */
 const DEMO_CV = `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -285,6 +292,7 @@ async function runPage([page, lang, w, mobile]) {
       await evaluate("localStorage.clear()"); await open();
       const fumo = await evaluate(FUMO), ed = await evaluate(EDITOR), tar = await evaluate(TARIFFA), yaml = await evaluate(YAML.replace("LANG", JSON.stringify(lang)));
       check310(where, lang, fumo, ed, tar, yaml);
+      same(where, "pacchetto arrivato dopo la plancia", await evaluate(TARDI), 1);
       const ost = await evaluate(OSTILE.replace("LANG", JSON.stringify(lang)));
       same(where, "testi ostili", ost, { stanze: { stanze: 1, testo: true, colpi: "0,0,0" }, finestra: "0,0,0", immagini: "true,0,0,0", standard: { stanze: 5, testo: false, colpi: "0,0,0" } });
     } else same(where, "anteprima 3.10.0", await evaluate(DEMO_310), { riposo: true, allarme: true, visto: true, umidita: "2,1", unica: true, fasce: 3, barre: 14, storte: 0, diverse: true, fuori: 0, v3: false });

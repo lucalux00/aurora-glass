@@ -19,7 +19,9 @@
     var push = Array.prototype.push;
     list.push = function () {
       var n = push.apply(list, arguments), added = Array.prototype.slice.call(arguments);
-      hosts.slice().forEach(function (h) { added.forEach(function (p) { h(p); }); });
+      /* 3.10.1 · un attimo dopo, a file finito: un pacchetto si registra in cima e prepara il resto sotto. Acceso subito, se arrivava
+         dopo la plancia andava in errore (Cornice) e compariva solo ricaricando la pagina */
+      Promise.resolve().then(function () { hosts.slice().forEach(function (h) { added.forEach(function (p) { h(p); }); }); });
       return n;
     };
     Object.defineProperty(list, "__aurora", { value: true });
