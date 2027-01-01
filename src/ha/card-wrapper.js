@@ -134,9 +134,16 @@
     }
   }
   if (!customElements.get(PANEL_TAG)) customElements.define(PANEL_TAG, AuroraGlassPanel);
+  /* 3.10.1 · tra l'aggiornamento e il riavvio il file sul disco è già questo, ma Home Assistant ha in memoria la versione di prima
+     e chiede la pagina con quel nome: se nessuno risponde la plancia resta vuota. La versione chiesta si legge dall'indirizzo del file,
+     che Home Assistant scrive nella sua pagina (pagina appena aperta), o dall'elenco delle pagine (file caricato dopo) */
+  function alsoAs(tag) { if (/^aurora-glass-panel-\d+(-\d+)*$/.test(tag || "") && !customElements.get(tag)) customElements.define(tag, class extends AuroraGlassPanel {}); }
+  (document.documentElement.innerHTML.match(/aurora-v3\.js\?v=\d+(\.\d+)*/g) || []).forEach(function (u) { alsoAs("aurora-glass-panel-" + u.split("?v=")[1].replace(/\./g, "-")); });
+  var main = document.querySelector("home-assistant"), pages = (main && main.hass && main.hass.panels) || {};
+  Object.keys(pages).forEach(function (k) { var c = pages[k] && pages[k].config; alsoAs(c && c._panel_custom && c._panel_custom.name); });
   window.AuroraGlassPanelTag = PANEL_TAG;
 
   window.customCards = window.customCards || [];
-  window.customCards.push({ type: "aurora-glass-card", name: "Aurora Glass v3", description: "Animated dashboard: worlds, weather effects and buttons made of images and GIFs." });
+  window.customCards.push({ type: "aurora-glass-card", name: "Aurora Glass", description: "Animated dashboard: worlds, weather effects and buttons made of images and GIFs." });
   console.info("%c AURORA GLASS v3 %c card loaded ", "background:#7C5CFF;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px", "background:#1b1740;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
 })();

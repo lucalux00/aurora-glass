@@ -67,7 +67,10 @@ const SCENARIO = `(async () => {
   const edit = r.querySelector('[data-home]'); if (edit) edit.click(); await sleep(600);
   const tab = Array.from(r.querySelectorAll('#hb-tabs button')).find((b) => /Server/.test(b.textContent)); if (tab) tab.click(); await sleep(400);
   const editor = txt('#hb-body') || '';
-  return { avvio, ferma, avviso, nonDisp, cpu, temp, sysmon: /System Monitor/.test(editor), editorAperto: !!tab, cv };
+  /* 3.10.1 · aggiornato ma non ancora riavviato: Home Assistant chiede la pagina con il nome della versione di prima */
+  const prec = document.createElement('aurora-glass-panel-3-9-9'); prec.hass = window.PANEL.hass; prec.panel = window.PANEL.panel; document.body.appendChild(prec); await sleep(300);
+  const pc = prec.firstElementChild, nonRiavviato = !!(pc && pc.shadowRoot && pc.shadowRoot.querySelector('.garden-card')); prec.remove();
+  return { avvio, ferma, avviso, nonDisp, cpu, temp, sysmon: /System Monitor/.test(editor), editorAperto: !!tab, cv, nonRiavviato };
 })()`;
 
 const ATTESI = {
@@ -163,6 +166,11 @@ const DEMO_310 = `(async () => {
   q('.dock [data-view="en"]').click(); await sleep(400); o.unica = q('#en-bands').hidden; q('#en-price').click(); await sleep(250); q('#pr-more').click(); await sleep(100);
   qa('#pr-bands input').forEach((i) => { i.value = '0.25'; i.dispatchEvent(new Event('input', { bubbles: true })); }); q('#pr-ok').click(); await sleep(500);
   o.fasce = !q('#en-bands').hidden && qa('.tb-row').length; o.barre = qa('.day .bar2.tb').length;
+  /* 3.10.1 · ogni barra è alta quanto dice il suo numero (prima, dal 75% in su, erano tutte uguali) e resta nel riquadro */
+  const g = qa('.day').map((d) => ({ v: parseFloat(d.querySelector('.d-v').textContent.replace(',', '.')), h: d.querySelector('.bar2').getBoundingClientRect().height }));
+  const mv = Math.max(...g.map((x) => x.v)), mh = Math.max(...g.map((x) => x.h)), box = q('#en-days').getBoundingClientRect();
+  o.storte = g.filter((x) => Math.abs(x.h / mh - Math.max(.03, x.v / mv)) > .02).length; o.diverse = new Set(g.map((x) => x.v)).size > 5;
+  o.fuori = qa('.day > *').filter((e) => { const b = e.getBoundingClientRect(); return b.height && (b.top < box.top - 1 || b.bottom > box.bottom + 1); }).length; o.v3 = (q('.brand').textContent + q('footer.note').textContent).includes('v3');
   return o;
 })()`;
 
@@ -231,6 +239,7 @@ async function runPage([page, lang, w, mobile]) {
         if (res.cpu !== "—") fail(where, `CPU non disponibile mostrata come ${JSON.stringify(res.cpu)}`);
         if (!/^40°C$|^40°F$|^104°F$/.test(res.temp || "")) fail(where, `temperatura in °F mostrata come ${JSON.stringify(res.temp)}`);
         if (!res.editorAperto || !res.sysmon) fail(where, "nell'editor Server & UPS manca l'aiuto per System Monitor");
+        if (!res.nonRiavviato) fail(where, "plancia vuota tra l'aggiornamento e il riavvio");
         for (const [k, v] of Object.entries(ATTESI_CV[lang])) if ((res.cv || {})[k] !== v) fail(where, `tapparelle ${k} = ${JSON.stringify((res.cv || {})[k])} (atteso ${JSON.stringify(v)})`);
       }
     }
@@ -249,7 +258,7 @@ async function runPage([page, lang, w, mobile]) {
       await evaluate("localStorage.clear()"); await open();
       const fumo = await evaluate(FUMO), ed = await evaluate(EDITOR), tar = await evaluate(TARIFFA), yaml = await evaluate(YAML.replace("LANG", JSON.stringify(lang)));
       check310(where, lang, fumo, ed, tar, yaml);
-    } else same(where, "anteprima 3.10.0", await evaluate(DEMO_310), { riposo: true, allarme: true, visto: true, umidita: "2,1", unica: true, fasce: 3, barre: 14 });
+    } else same(where, "anteprima 3.10.0", await evaluate(DEMO_310), { riposo: true, allarme: true, visto: true, umidita: "2,1", unica: true, fasce: 3, barre: 14, storte: 0, diverse: true, fuori: 0, v3: false });
   } catch (err) { fail(where, err.message.split("\n")[0]); }
   for (const e of mine) {
     if (e.method === "Runtime.exceptionThrown") fail(where, "errore JavaScript: " + (e.params.exceptionDetails.exception?.description || e.params.exceptionDetails.text).split("\n")[0]);

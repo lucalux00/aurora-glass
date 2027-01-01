@@ -3209,7 +3209,7 @@
           var part = tar.bands.map(function (b, j) { return eur ? sp[j] * b.p : sp[j]; }), whole = part.reduce(function (s, v) { return s + v; }, 0);
           tar.bands.forEach(function (b, j) { if (sp[j] > 0) segs += '<i style="--c:var(--tb' + b.c + ");flex-grow:" + (part[j] / whole * 100).toFixed(2) + '"></i>'; tip += " · " + b.id + " " + fmtKwh(sp[j]); });
         }
-        return '<div class="day' + (x.d.toDateString() === today ? " today" : "") + '" title="' + x.d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }) + " · " + fmtKwh(x.v) + " kWh · " + gs(x) + esc(fmtEur(cost(x))) + tip + '"><span class="d-v">' + (eur && vals[i] === null ? "—" : eur ? Number(vals[i]).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtKwh(vals[i])) + '</span><span class="bar2' + (sp ? " tb" : "") + '" style="height:' + Math.max(3, vals[i] / mx * 100) + '%">' + segs + '</span><span class="d-l">' + wd[x.d.getDay()] + x.d.getDate() + "</span></div>";
+        return '<div class="day' + (x.d.toDateString() === today ? " today" : "") + '" title="' + x.d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }) + " · " + fmtKwh(x.v) + " kWh · " + gs(x) + esc(fmtEur(cost(x))) + tip + '"><span class="d-v">' + (eur && vals[i] === null ? "—" : eur ? Number(vals[i]).toLocaleString(LOC, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtKwh(vals[i])) + '</span><span class="bar2' + (sp ? " tb" : "") + '" style="--h:' + Math.max(.03, vals[i] / mx).toFixed(4) + '">' + segs + '</span><span class="d-l">' + wd[x.d.getDay()] + x.d.getDate() + "</span></div>";
       }).join("");
       if (sum) patchHTML(sum, '<span class="echip"><i class="mdi mdi-sigma"></i>' + T("Totale") + ' <b>' + fmtKwh(tk) + ' kWh</b> · <b>' + (tc === null ? "" : ga) + esc(fmtEur(tc)) + '</b></span><span class="echip"><i class="mdi mdi-chart-line"></i>' + T("Media al giorno") + ' <b>' + fmtKwh(tk / a.length) + ' kWh</b> · <b>' + (td === null ? "" : ga) + esc(fmtEur(td)) + '</b></span>' + (!tar ? '<span class="echip"><i class="mdi mdi-information-outline"></i>' + T("Calcolato con {p}", { p: esc(perK(EN.pEff)) }) + '</span>'
         : tar.bands ? tar.bands.map(function (b) { return '<span class="echip tb-key" style="--c:var(--tb' + b.c + ')">' + b.id + " <b>" + esc(perK(b.p)) + "</b></span>"; }).join("") : ""));
@@ -3375,7 +3375,7 @@
       while ((cn = cw.nextNode())) if (cn.nodeValue.indexOf("€") > -1) cn.nodeValue = cn.nodeValue.replace(/€/g, CUR);
       var be = $('#en-dunit [data-u="eur"]'); if (be) be.textContent = CUR;
     }
-    if (LIVE) { HOST.setAttribute("data-live", "1"); var fnote = $("footer.note"); if (fnote) fnote.textContent = T("Aurora Glass v3 · collegata a Home Assistant"); var rhint = $("#rooms-hint"); if (rhint) rhint.textContent = T("tocca per accendere, tieni premuto per la luminosità"); }
+    if (LIVE) { HOST.setAttribute("data-live", "1"); var fnote = $("footer.note"); if (fnote) fnote.textContent = T("Aurora Glass · collegata a Home Assistant"); var rhint = $("#rooms-hint"); if (rhint) rhint.textContent = T("tocca per accendere, tieni premuto per la luminosità"); }
     if (EMB) HOST.setAttribute("data-embedded", "1");
     hydrate(ROOT);
 
