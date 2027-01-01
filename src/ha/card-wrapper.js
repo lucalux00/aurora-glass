@@ -19,6 +19,7 @@
   /* riferimento preso subito: se nella stessa pagina c'è anche la vecchia scheda Aurora v3 (risorsa /local/ o HACS),
      il suo window.AuroraApp non deve sostituire quello di questa versione */
   var App = window.AuroraApp;
+  if (window.AuroraAppPrima) window.AuroraApp = window.AuroraAppPrima;
   /* nomi con la versione per la pagina della barra laterale: dopo un aggiornamento la versione nuova
      non trova mai i nomi già occupati da quella vecchia rimasta in memoria nel browser */
   var VER = __VERSION__.replace(/\./g, "-");
@@ -145,5 +146,5 @@
 
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "aurora-glass-card", name: "Aurora Glass", description: "Animated dashboard: worlds, weather effects and buttons made of images and GIFs." });
-  console.info("%c AURORA GLASS v3 %c card loaded ", "background:#7C5CFF;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px", "background:#1b1740;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
+  console.info("%c AURORA GLASS %c " + __VERSION__ + " ", "background:#7C5CFF;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px", "background:#1b1740;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
 })();

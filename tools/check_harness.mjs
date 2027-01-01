@@ -149,6 +149,32 @@ const YAML = `(async () => { ${KIT}
   return o;
 })()`;
 
+/* 3.10.1 · testi ostili in ogni voce scritta a mano e nei nomi di Home Assistant: nella pagina restano testo, in tutte le viste e nelle finestre.
+   Prima passavano le icone di stanze e scene, la chiave dei rilevatori, l'umidità di esempio, il limite del contatore e le immagini personali */
+const OSTILE = `(async () => { ${KIT}
+  const M = '"><img src=x onerror="window.COLPITI=(window.COLPITI||0)+1"><i class="rotto"></i>', fumo = { entity: 'binary_sensor.kitchen_smoke', name: M, type: M };
+  const conta = () => [qa('.rotto').length, qa('img[src="x"]').length, window.COLPITI || 0].join();
+  const giro = async (card) => {
+    window.PANEL.panel = { config: { card: { language: LANG, assets: '../../dist/btn/', entry_id: 'test_entry', currency: M, vacuum_model: M,
+      scenes: [{ id: 'cinema', name: M, sub: M, icon: M, image: M, color1: M, color2: M, lights: ['light.kitchen'] }, { id: M, name: M, sub: M, icon: M, color1: M, color2: M, entity: 'scene.movie' }],
+      garden: { zones: [{ name: M, switch: 'switch.irr_zone1', moisture: [{ entity: 'sensor.moist_zone1', name: M, demo: M }, { entity: 'sensor.moist_zone2', name: M, demo: M }] }, { name: M, switch: 'valve.irr_zone2', moisture: { entity: 'sensor.moist_zone2', demo: M } }] },
+      ...card, entities: { alarm: 'alarm_control_panel.home', weather: 'weather.home', climate: 'climate.living', cameras: [{ cam: 'camera.ingresso', img: 'camera.ingresso', live: 'camera.ingresso', name: M, n: M }],
+        energy: { power: 'sensor.house_power', energyTotal: 'sensor.house_energy', appliances: [{ p: 'sensor.washing_machine_power', n: M, ic: M, c: M, counter: 'sensor.house_power', counter_limit: '9999' + M }] }, ...card.entities } } } };
+    await sleep(1200);
+    for (const b of qa('.dock [data-view]')) { b.click(); await sleep(300); }
+    return { stanze: qa('.room').length, testo: qa('.room h3')[0].textContent.includes('onerror'), colpi: conta() };
+  };
+  const nomi = Object.keys(window.S); nomi.forEach((id) => { window.S[id] = window.st(id, window.S[id].state, { ...window.S[id].attributes, friendly_name: M }); });
+  Object.values(window.PANEL.hass.areas || {}).forEach((a) => { a.name = M; }); window.push();
+  localStorage.setItem('aurora-v3-img', JSON.stringify({ scena_cinema: { src: M, on: M, off: M }, sc_cinema: { src: M, on: M, off: M } }));
+  const o = {};
+  o.stanze = await giro({ rooms: [{ name: M, icon: M, image: M, color: M, lights: [{ entity: 'light.kitchen', name: M, icon: M, image: M }], motion: ['binary_sensor.kitchen_motion'], openings: [{ entity: 'binary_sensor.kitchen_window', name: M, type: M }], covers: [{ entity: 'cover.living_shutter', name: M, type: M }], smoke: [fumo], temperature: ['sensor.living_temp'] }] });
+  q('[data-home="rooms"]').click(); await sleep(500); for (const b of qa('#hb-tabs button')) { b.click(); await sleep(120); } o.finestra = conta(); q('#hb-cancel').click(); await sleep(300);
+  q('.dock [data-view="home"]').click(); await sleep(300); const s = q('#scenes .scene'); R().host.dataset.edit = '1'; s.querySelector('.edit-badge').click(); await sleep(300); o.immagini = [q('#editor').classList.contains('open'), conta()].join();
+  o.standard = await giro({ entities: { smoke: { [M]: fumo }, extraLights: [{ k: M, n: M, id: 'light.tv_strip', ic: M, room: M }] } }).catch((e) => e.name + ', ' + conta());
+  return o;
+})()`;
+
 /* anteprima del sito: le due tapparelle di esempio si muovono davvero, l'allarme fumo di prova parte e si ferma, le fasce si provano */
 const DEMO_CV = `(async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -255,9 +281,12 @@ async function runPage([page, lang, w, mobile]) {
     }
     /* 3.10.0 · su una pagina appena aperta, a tutte e due le larghezze */
     if (page.includes("harness")) {
+      if (!await evaluate("window.VECCHIA === window.AuroraApp")) fail(where, "la vecchia scheda Aurora v3 non ritrova la sua plancia");
       await evaluate("localStorage.clear()"); await open();
       const fumo = await evaluate(FUMO), ed = await evaluate(EDITOR), tar = await evaluate(TARIFFA), yaml = await evaluate(YAML.replace("LANG", JSON.stringify(lang)));
       check310(where, lang, fumo, ed, tar, yaml);
+      const ost = await evaluate(OSTILE.replace("LANG", JSON.stringify(lang)));
+      same(where, "testi ostili", ost, { stanze: { stanze: 1, testo: true, colpi: "0,0,0" }, finestra: "0,0,0", immagini: "true,0,0,0", standard: { stanze: 5, testo: false, colpi: "0,0,0" } });
     } else same(where, "anteprima 3.10.0", await evaluate(DEMO_310), { riposo: true, allarme: true, visto: true, umidita: "2,1", unica: true, fasce: 3, barre: 14, storte: 0, diverse: true, fuori: 0, v3: false });
   } catch (err) { fail(where, err.message.split("\n")[0]); }
   for (const e of mine) {

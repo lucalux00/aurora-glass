@@ -1885,6 +1885,8 @@
       try { console.warn("Aurora Glass: nella pagina c'è anche una vecchia copia di Aurora (per esempio la risorsa /local/aurora-v3/aurora-v3.js) che sostituiva i moduli di questa versione. Toglila da Impostazioni → Plance → Risorse."); } catch (e) {}
     }
   }
+  /* la vecchia scheda Aurora v3, se è già nella pagina: card-wrapper.js la rimette al suo posto, altrimenti la sua plancia non si apre */
+  g.AuroraAppPrima = g.AuroraApp;
   g.AuroraApp = function (ctx) {
     ownMods();
     var ROOT = ctx.root, HOST = ctx.host, LAYER = ctx.layer || HOST, SCROLL = ctx.scroll || window;
@@ -2296,7 +2298,7 @@
     function buildScenes() {
       var box = $("#scenes");
       SCENES.forEach(function (sc) {
-        var b = el("button", "scene", '<img class="s-img" alt="" draggable="false"><span class="s-ico"><i class="mdi ' + sc.ic + '"></i></span><span><b>' + esc(sc.n) + "</b><small>" + esc(sc.sub) + "</small></span>" + PEN, { type: "button", "data-scene": sc.id, "data-img": sc.img, "data-label": T("Scena {n}", { n: sc.n }), "data-on": "0" });
+        var b = el("button", "scene", '<img class="s-img" alt="" draggable="false"><span class="s-ico"><i class="mdi ' + esc(sc.ic) + '"></i></span><span><b>' + esc(sc.n) + "</b><small>" + esc(sc.sub) + "</small></span>" + PEN, { type: "button", "data-scene": sc.id, "data-img": sc.img, "data-label": T("Scena {n}", { n: sc.n }), "data-on": "0" });
         b.style.setProperty("--s1", sc.s1); b.style.setProperty("--s2", sc.s2);
         b.addEventListener("mouseenter", function () { b.dataset.on = "1"; refreshImg(b); });
         b.addEventListener("mouseleave", function () { b.dataset.on = state.scene === sc.id ? "1" : "0"; refreshImg(b); });
@@ -2359,7 +2361,7 @@
     function smokeChip(k, room) {
       if (LIVE && !ENT.smoke[k]) return "";
       var n = smokeChipName(k, room), m = SMK[smokeType(k)];
-      return '<span class="sens smk" data-smoke="' + k + '" data-img="sensore_fumo" data-ov="sm_' + k + '" data-label="' + esc(m.n + " · " + smokeName(k)) + '" data-on="0"><span class="s-ph"><img class="s-img" alt="" draggable="false"></span><i class="mdi ' + m.ic + '"></i>' + esc(n) + ' <b class="sm-st">' + esc(T("ok")) + "</b>" + PEN + "</span>";
+      return '<span class="sens smk" data-smoke="' + esc(k) + '" data-img="sensore_fumo" data-ov="sm_' + esc(k) + '" data-label="' + esc(m.n + " · " + smokeName(k)) + '" data-on="0"><span class="s-ph"><img class="s-img" alt="" draggable="false"></span><i class="mdi ' + m.ic + '"></i>' + esc(n) + ' <b class="sm-st">' + esc(T("ok")) + "</b>" + PEN + "</span>";
     }
     function onSmokeTap(k) { if (LIVE) { moreInfo(ENT.smoke[k]); return; } smSt[k] = smokeOn(k) ? "ok" : "on"; paintSmoke(); }
     function buildSmoke() {
@@ -2392,7 +2394,7 @@
       ks.forEach(function (k) {
         var act = smokeOn(k), m = SMK[smokeType(k)];
         if (!act) delete smSeen[k];
-        $$('[data-smoke="' + k + '"]').forEach(function (n) {
+        $$('[data-smoke="' + CSS.escape(k) + '"]').forEach(function (n) {
           n.classList.toggle("smk-on", act); n.classList.toggle("smk-seen", act && !!smSeen[k]); n.classList.toggle("na", smSt[k] === "na");
           n.dataset.on = act ? "1" : "0"; refreshImg(n);
           setIco(n.querySelector(".st-ico i, :scope > i"), act ? m.icOn : m.ic);
@@ -2546,7 +2548,7 @@
         var covers = (r.cv || []).map(coverRow).join("");
         if (covers) body += '<div class="covers">' + covers + "</div>";
         if (!r.l.length) card.classList.add("nolights");
-        card.innerHTML = '<div class="room-head"><span class="r-ico"><i class="mdi ' + r.ic + '"></i></span><h3>' + esc(r.n) + '</h3><span class="count">0/' + r.l.length + '</span></div><div class="bar"><i></i></div><div class="room-body">' + body + "</div>";
+        card.innerHTML = '<div class="room-head"><span class="r-ico"><i class="mdi ' + esc(r.ic) + '"></i></span><h3>' + esc(r.n) + '</h3><span class="count">0/' + r.l.length + '</span></div><div class="bar"><i></i></div><div class="room-body">' + body + "</div>";
         hydrate(card);
         box.appendChild(card);
       });
@@ -3320,12 +3322,12 @@
     }
     function closeEditor() { $("#editor").classList.remove("open"); $("#editor").setAttribute("aria-hidden", "true"); }
     function slotHTML(label, slot) {
-      return '<div class="slot"><h4>' + label + '</h4><label class="drop" data-slot="' + slot + '"><img alt="" src="' + resolve(edOv, edBase, slot === "on") + '"><span class="hintt">' + T("Clic o trascina un file") + '</span><input type="file" accept="image/*"></label></div>';
+      return '<div class="slot"><h4>' + label + '</h4><label class="drop" data-slot="' + slot + '"><img alt="" src="' + esc(resolve(edOv, edBase, slot === "on")) + '"><span class="hintt">' + T("Clic o trascina un file") + '</span><input type="file" accept="image/*"></label></div>';
     }
     function renderEditor() {
       var b = IMG[edBase], slots = $("#ed-slots");
       if (b.kind === "pair") { slots.className = "slots"; slots.innerHTML = slotHTML(T("Spento"), "off") + slotHTML(T("Acceso"), "on"); }
-      else { slots.className = "slots one"; slots.innerHTML = '<div class="slot"><h4>' + T("Immagine") + '</h4><label class="drop" data-slot="src"><img alt="" src="' + resolve(edOv, edBase, true) + '"><span class="hintt">' + T("Clic o trascina un file") + '</span><input type="file" accept="image/*"></label></div>'; }
+      else { slots.className = "slots one"; slots.innerHTML = '<div class="slot"><h4>' + T("Immagine") + '</h4><label class="drop" data-slot="src"><img alt="" src="' + esc(resolve(edOv, edBase, true)) + '"><span class="hintt">' + T("Clic o trascina un file") + '</span><input type="file" accept="image/*"></label></div>'; }
       $$(".drop", slots).forEach(function (d) {
         var slot = d.dataset.slot;
         $("input", d).addEventListener("change", function (e) { if (e.target.files[0]) readFile(e.target.files[0], slot); });
@@ -3872,7 +3874,7 @@
     function moistHTML(z) {
       var ms = zoneMoists(z), lbl = '<span class="gm-lbl"><i class="mdi mdi-water-percent"></i> ' + T("Umidità terreno") + "</span>";
       if (!ms.length) return "";
-      function bar(m) { return '<div class="gm-bar"><i style="width:' + (m.demo || 0) + '%"></i></div><span class="gm-val g-moist-txt">' + (m.demo ? m.demo + " %" : "--") + "</span>"; }
+      function bar(m) { return '<div class="gm-bar"><i style="width:' + esc(m.demo || 0) + '%"></i></div><span class="gm-val g-moist-txt">' + (m.demo ? esc(m.demo) + " %" : "--") + "</span>"; }
       if (ms.length === 1) return '<div class="g-footer"><div class="g-moisture">' + lbl + bar(ms[0]) + "</div></div>";
       return '<div class="g-footer more"><div class="g-moist-top">' + lbl + "</div>" + ms.map(function (m, i) {
         return '<button class="g-moisture" type="button" data-m="' + i + '"><span class="gm-name">' + esc(m.name || niceName(m.entity)) + "</span>" + bar(m) + "</button>";
@@ -4810,7 +4812,7 @@
         var maintHtml = "";
         if (x.counter !== null && x.counter !== undefined && x.counterLimit) {
           var isWarn = x.counter >= x.counterLimit;
-          maintHtml = '<span class="a-maint-badge' + (isWarn ? " warn" : "") + '" data-counter-app="' + i + '" title="' + T("Tocca per azzerare il contatore") + '"><i class="mdi ' + (isWarn ? "mdi-alert" : "mdi-spray-bottle") + '"></i>' + (isWarn ? T("Sanificazione consigliata") : T("Sanificazione: {c}/{l}", { c: x.counter, l: x.counterLimit })) + '</span>';
+          maintHtml = '<span class="a-maint-badge' + (isWarn ? " warn" : "") + '" data-counter-app="' + i + '" title="' + T("Tocca per azzerare il contatore") + '"><i class="mdi ' + (isWarn ? "mdi-alert" : "mdi-spray-bottle") + '"></i>' + esc(isWarn ? T("Sanificazione consigliata") : T("Sanificazione: {c}/{l}", { c: x.counter, l: x.counterLimit })) + '</span>';
         }
         return '<button class="app' + (run ? " run" : "") + (x.na ? " na" : "") + '" type="button" data-app="' + i + '" style="--c:' + esc(x.c) + '">' +
           '<span class="a-ico"><i class="mdi ' + esc(x.ic) + '"></i></span>' +
@@ -5289,6 +5291,7 @@
   /* riferimento preso subito: se nella stessa pagina c'è anche la vecchia scheda Aurora v3 (risorsa /local/ o HACS),
      il suo window.AuroraApp non deve sostituire quello di questa versione */
   var App = window.AuroraApp;
+  if (window.AuroraAppPrima) window.AuroraApp = window.AuroraAppPrima;
   /* nomi con la versione per la pagina della barra laterale: dopo un aggiornamento la versione nuova
      non trova mai i nomi già occupati da quella vecchia rimasta in memoria nel browser */
   var VER = "3.10.1".replace(/\./g, "-");
@@ -5415,5 +5418,5 @@
 
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "aurora-glass-card", name: "Aurora Glass", description: "Animated dashboard: worlds, weather effects and buttons made of images and GIFs." });
-  console.info("%c AURORA GLASS v3 %c card loaded ", "background:#7C5CFF;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px", "background:#1b1740;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
+  console.info("%c AURORA GLASS %c " + "3.10.1" + " ", "background:#7C5CFF;color:#fff;border-radius:4px 0 0 4px;padding:2px 6px", "background:#1b1740;color:#fff;border-radius:0 4px 4px 0;padding:2px 6px");
 })();

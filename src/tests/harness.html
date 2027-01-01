@@ -10,6 +10,8 @@
 <!-- Prova della pagina della barra laterale con un hass finto: ?lang=it|en, ?cfg=default per la disposizione di esempio -->
 <!-- come la pagina di Home Assistant quando Aurora è aggiornata ma manca il riavvio: l'indirizzo scritto nello script ha ancora la versione di prima -->
 <script>window.caricaDopo = function () { import("/aurora_glass/aurora-v3.js?v=3.9.9"); };</script>
+<!-- e come in casa di chi ha ancora la vecchia scheda «Aurora Glass v3», caricata prima: deve ritrovare il suo window.AuroraApp, altrimenti la sua plancia non si apre -->
+<script>window.VECCHIA = window.AuroraApp = function () {};</script>
 <script src="../../dist/aurora-v3.js"></script>
 <script>
   var q = new URLSearchParams(location.search), lang = q.get("lang") || "en";
