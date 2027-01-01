@@ -7,6 +7,9 @@ diventare «non disponibili», che è il caso in cui Home Assistant non dà erro
 from __future__ import annotations
 
 import pytest
+# aiohttp_client c'è in due strumenti di test e vince l'ultimo caricato, cioè decide l'ordine dei file sul disco. Scritto qui vale sempre
+# quello di Home Assistant: con l'altro non si può installare un'integrazione a server acceso (01/01/2027, un controllo rosso su quattro).
+from pytest_homeassistant_custom_component.plugins import aiohttp_client  # noqa: F401
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
